@@ -4,3 +4,5 @@
 .auth-dialog::backdrop{background:#000a}
 .skeleton{min-height:220px}.sk-line{height:18px;border-radius:8px;background:#ffffff22;margin:14px 0;animation:pulse 1.2s infinite alternate}
 .sk-line.short{width:55%}@keyframes pulse{from{opacity:.4}to{opacity:1}}
+.header{align-items:center}.nav-desktop{display:flex;gap:20px;align-items:center;justify-content:center}.menu-btn,.nav-mobile-auth{display:none}
+@media(max-width:767px){.header{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:14px 16px}.logo{justify-self:center;text-align:center;font-size:26px}.nav-desktop{display:none}.menu-btn{display:block;background:transparent;border:1px solid #c9a44c;color:#f3ead2;border-radius:10px;padding:9px 13px;font-size:20px;cursor:pointer}.nav-mobile-auth{display:block}.drawer-backdrop{position:fixed;inset:0;background:#000a;z-index:50}.drawer{width:min(82vw,320px);height:100%;background:#0b122a;border-right:1px solid #b08d3e;padding:20px}.drawer-nav{display:flex;flex-direction:column;gap:8px;margin-top:24px}.drawer-nav a{padding:14px;border:1px solid #b08d3e66;border-radius:12px;text-align:center}.drawer-close{width:100%}}
