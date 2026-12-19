@@ -1,5 +1,6 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import Link from 'next/link';
 import {useCartStore} from '@/lib/store';
 import {identifySchema,loginSchema,registerSchema} from '@/lib/validation';
 type Step='email'|'login'|'register';
@@ -10,6 +11,9 @@ export function AuthDialog(){
  const [step,setStep]=useState<Step>('email');
  const [email,setEmail]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
  const clear=useCartStore(s=>s.clear);
+ const [user,setUser]=useState<{name:string;avatarUrl?:string|null}|null>(null);
+ useEffect(()=>{fetch('/api/auth/me').then(r=>r.ok?r.json():null).then(setUser).catch(()=>{})},[]);
+ async function logout(){await fetch('/api/auth/logout',{method:'POST'});window.location.reload()}
  function open(){setStep('email');setMsg('');ref.current?.showModal()}
  async function post(url:string,body:unknown){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -33,17 +37,17 @@ export function AuthDialog(){
     if(!v.success){setMsg('Senha mínima de 10 caracteres');return}
     const {ok,data}=await post('/api/auth/login',v.data);
     if(!ok){setMsg(data.message||'Erro');return}
-    clear();setMsg('Login realizado. Carrinho sincronizado.');ref.current?.close();return;
+    clear();window.location.reload();return;
    }
    const v=registerSchema.safeParse({name:String(f.get('name')||''),email,password:String(f.get('password')||'')});
    if(!v.success){setMsg('Confira nome, e-mail e senha (mín. 10)');return}
    const {ok,data}=await post('/api/auth/register',v.data);
    if(!ok){setMsg(data.message||'Erro');return}
-   clear();setMsg('Conta criada e login realizado.');ref.current?.close();
+   clear();window.location.reload();
   }finally{setBusy(false)}
  }
  return <>
-  <button className="chip" onClick={open}>Entrar</button>
+  {user?<span className="profile-chip"><Link href="/perfil" className="profile-link">{user.avatarUrl?<img src={user.avatarUrl} alt="" className="avatar"/>:<span className="avatar avatar-initial">{user.name.charAt(0).toUpperCase()}</span>}<span className="profile-name">{user.name.split(' ')[0]}</span></Link><button className="chip" onClick={logout}>Sair</button></span>:<button className="chip" onClick={open}>Entrar</button>}
   <dialog ref={ref} className="auth-dialog">
    <form onSubmit={submit}>
     <h2>{step==='email'?'Entrar ou criar conta':step==='login'?'Bem-vindo de volta':'Criar conta'}</h2>
