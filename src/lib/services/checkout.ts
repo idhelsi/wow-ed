@@ -6,15 +6,16 @@ import {createAddress} from './addresses';
 import {products as fallback} from '@/data/products';
 import type {CheckoutInput} from '../validation';
 import type {Prisma} from '@prisma/client';
+import crypto from 'node:crypto';
 
 export class CheckoutError extends Error{constructor(message:string,public status=400){super(message)}}
 
 // Service de checkout: rota só valida e chama. Preço/estoque conferidos no
 // servidor, baixa em transação, snapshot de item/endereço congelado no pedido.
 export async function checkout(d:CheckoutInput,user:{id:string;email:string}|null){
- const code='WE'+Date.now().toString(36).toUpperCase();
+ const code='WE'+crypto.randomBytes(9).toString('hex').toUpperCase();
  if(!hasDatabase()){
-  const items=[];for(const i of d.items){const p=fallback.find(x=>x.id===i.productId||x.slug===i.slug);
+  const items=[];for(const i of d.items){const p=fallback.find(x=>(x.id===i.productId||x.slug===i.slug)&&(!x.status||x.status==='ACTIVE'));
    if(!p)throw new CheckoutError('Produto inválido');items.push({name:p.name,qty:i.qty,price:p.price})}
   const total=items.reduce((s,i)=>s+i.price*i.qty,0);
   try{const charge=await createCharge(d.provider,{code,email:d.email,total,items});
