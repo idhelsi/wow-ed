@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import crypto from 'node:crypto';
 import {prisma, hasDatabase} from '@/lib/db';
-import {cancelPendingOrder} from '@/lib/orders';
+import {cancelPendingOrder, confirmPaidOrder} from '@/lib/orders';
 
 function valid(req: Request, dataId: string) {
   const secret = process.env.MERCADO_PAGO_WEBHOOK_SECRET;
@@ -54,10 +54,8 @@ async function handle(req: Request) {
           });
         }
         if (approved) {
-          await prisma.order.updateMany({
-            where: {id: order.id, status: 'PENDING'},
-            data: {status: 'PAID'},
-          });
+          // Inclui pagamento atrasado após expiração: revive só com estoque.
+          await confirmPaidOrder(order.id);
         } else if (refunded) {
           await prisma.order.updateMany({
             where: {id: order.id, status: 'PAID'},
