@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {fail} from '@/lib/api';import {prisma} from '@/lib/db';import {currentUser} from '@/lib/security';
+export async function GET(){const u=await currentUser();if(!u)return fail('UNAUTHORIZED','Não autenticado',401);const orders=await prisma.order.findMany({where:{customerId:u.id},include:{items:true,payments:true},orderBy:{createdAt:'desc'}});return NextResponse.json(orders)}
