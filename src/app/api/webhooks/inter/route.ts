@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import crypto from 'node:crypto';
 import {prisma, hasDatabase} from '@/lib/db';
+import {confirmPaidOrder} from '@/lib/orders';
 
 function secretOk(req: Request) {
   const secret = process.env.INTER_WEBHOOK_SECRET;
@@ -34,10 +35,7 @@ export async function POST(req: Request) {
         where: {id: payment.id},
         data: {status: 'APPROVED', rawPayload: payload},
       });
-      await prisma.order.updateMany({
-        where: {id: payment.orderId, status: 'PENDING'},
-        data: {status: 'PAID'},
-      });
+      await confirmPaidOrder(payment.orderId);
     }
   }
   return NextResponse.json({ok: true});
