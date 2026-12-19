@@ -1,11 +1,37 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql"; url = env("DATABASE_URL") }
-
-enum ProductStatus { ACTIVE DRAFT ARCHIVED }
-enum OrderStatus { PENDING PAID PROCESSING DELIVERED CANCELLED REFUNDED }
-enum PaymentProvider { DEMO INTER MERCADO_PAGO }
-enum PaymentStatus { PENDING APPROVED REJECTED CANCELLED REFUNDED DEMO_PENDING ERROR }
-
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum ProductStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+enum PaymentProvider {
+  DEMO
+  INTER
+  MERCADO_PAGO
+}
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  REFUNDED
+  DEMO_PENDING
+  ERROR
+}
 model Category {
   id String @id @default(cuid())
   slug String @unique
@@ -122,7 +148,6 @@ model Payment {
   updatedAt DateTime @updatedAt
   @@index([provider,externalId])
 }
-
 model Session {
   id String @id @default(cuid())
   customerId String
@@ -152,7 +177,6 @@ model CartItem {
   updatedAt DateTime @updatedAt
   @@unique([cartId,productId])
 }
-
 model Address {
   id String @id @default(cuid())
   customerId String
