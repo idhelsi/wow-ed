@@ -1,0 +1,2 @@
+import {NextResponse} from 'next/server';import {prisma,hasDatabase} from '@/lib/db';import {isAdmin,unauthorized} from '@/lib/auth';
+export async function GET(req:Request){if(!isAdmin(req))return unauthorized();if(!hasDatabase())return NextResponse.json([]);return NextResponse.json(await prisma.order.findMany({include:{customer:{select:{name:true,email:true}},items:true,payments:true},orderBy:{createdAt:'desc'},take:100}))}
