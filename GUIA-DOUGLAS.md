@@ -1,6 +1,24 @@
 # Guia do Douglas — wow-ed
 
-Este guia é para você ver e mexer em cada parte sem se perder. Não apague a Giga Tech ainda: primeiro suba o wow-ed, teste tudo, e só depois troque o destaque/link.
+Este guia é para você ver e mexer em cada parte sem se perder. Não apague a Giga Tech ainda: primeiro teste tudo no wow-ed, e só depois troque o destaque/link.
+
+## 0. Já está no ar (2026-12-19)
+- Loja: https://wow-ed.vercel.app
+- Admin: https://wow-ed.vercel.app/admin
+- GitHub: https://github.com/idhelsi/wow-ed (67 arquivos)
+- Banco: Neon Postgres criado e conectado na Vercel; tabelas e produtos iniciais carregados.
+
+### Seu primeiro teste no admin (5 minutos, sem risco)
+1. Abra direto a página das variáveis (no celular não precisa caçar menu): https://vercel.com/helsis-projects-b05d27aa/wow-ed/settings/environment-variables
+   - Se pedir login, entre na sua conta da Vercel e abra o link de novo.
+   - Caminho manual: projeto **wow-ed → Settings → Environment Variables** (no celular, Settings pode ficar nos três pontinhos/menu do projeto).
+2. Na lista de variáveis, ache a linha `ADMIN_TOKEN`. Toque no olho/**Reveal** dessa linha para mostrar o valor e copie. **Não mande esse valor no chat nem em print** — ele é a senha do admin. Se a lista não mostrar `ADMIN_TOKEN`, não crie outra: avise antes, porque criar/trocar muda a senha do admin.
+3. Abra https://wow-ed.vercel.app/admin, cole o token e clique **Carregar**. Devem aparecer produtos e pedidos.
+4. Teste seguro: crie um produto chamado `Produto teste`, slug `produto-teste`, categoria `gold`, preço `1`, estoque `1`, status **DRAFT** (rascunho, não aparece na loja) e salve.
+5. Confira que ele aparece na lista do admin, depois clique **Excluir** nele. Se salvou e excluiu, o admin + banco estão funcionando de verdade.
+6. Para um produto real aparecer na loja, use status **ACTIVE**. `DRAFT`/`ARCHIVED` ficam escondidos.
+
+Ainda **não divulgar para vender** antes de: testar cadastro/login e checkout no site no ar, configurar pagamento real (Mercado Pago/Inter) e decidir a verificação de e-mail de visitante e a expiração de pedido pendente (seção 13). A Giga Tech continua como reserva.
 
 ## 1. Ver o site no seu computador (local)
 1. Abra o terminal na pasta do projeto:
@@ -175,7 +193,7 @@ Erros encontrados no código e já corrigidos localmente (ainda sem deploy):
 
 Pendente de decisão antes de divulgar:
 - Quem compra **como visitante** ganha registro sem senha; depois não consegue criar conta com o mesmo e-mail (a tela agora explica e pede contato com a loja). O certo é verificação por e-mail para ativar a conta — sem isso, deixar criar senha direto permitiria a qualquer pessoa que saiba o e-mail tomar o histórico de pedidos.
-- Pedido `PENDING` abandonado (Pix não pago) segura o estoque até alguém cancelar no admin; falta expiração automática.
+- Pedido `PENDING` abandonado: **preparado localmente em 2026-12-19, ainda sem publicar** — expira após 2h (ajustável por `ORDER_PENDING_TTL_MINUTES`), cancela e devolve o estoque; a varredura roda ao abrir o catálogo e no checkout. Se o cliente pagar atrasado depois da expiração, o pedido só volta para `PAID` se ainda houver estoque; se o item já foi vendido, fica `CANCELLED` com pagamento `APPROVED` no admin para você reembolsar, sem vender o mesmo item duas vezes.
 - O token do admin fica salvo no navegador (`localStorage`): use só no seu computador.
 
 Ainda **não testado com banco real**: nesta máquina não há Postgres, então cadastro/login/checkout com banco só dá para validar depois de criar o Neon/Vercel Postgres e rodar migration + seed (seções 2–5).
