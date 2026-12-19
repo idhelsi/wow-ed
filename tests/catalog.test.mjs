@@ -14,3 +14,51 @@ test('carrossel controlado no admin via featured',()=>{
  assert.match(read('src/app/admin/page.tsx'),/Destaque carrossel/);
  assert.match(read('src/app/page.tsx'),/filter\(p=>p\.featured\)/);
  assert.match(read('src/app/page.tsx'),/all\.slice\(0,5\)/)});
+test('chat direto de dúvidas: conversa, token, polling, admin responde, sem WhatsApp',()=>{
+ assert.match(read('prisma/schema.prisma'),/model SupportMessage/);
+ assert.match(read('prisma/schema.prisma'),/model SupportReply/);
+ assert.match(read('prisma/schema.prisma'),/enum SupportAuthor/);
+ assert.match(read('prisma/schema.prisma'),/tokenHash String\? @unique/);
+ assert.ok(fs.existsSync('prisma/migrations/20261219030000_support_messages/migration.sql'));
+ assert.ok(fs.existsSync('prisma/migrations/20261219040000_support_chat/migration.sql'));
+ const pub=read('src/app/api/support/route.ts');
+ assert.match(pub,/supportSchema\.safeParse/);assert.match(pub,/rateLimit\(clientKey\(req,'support'\),5/);
+ assert.match(pub,/checkOrigin/);assert.match(pub,/tokenHash\(token\)/);
+ const thread=read('src/app/api/support/[id]/route.ts');
+ assert.match(thread,/x-support-token/);assert.match(thread,/supportReplySchema/);
+ assert.match(read('src/lib/validation.ts'),/supportReplySchema=z\.object/);
+ assert.match(read('src/app/api/admin/support/route.ts'),/isAdmin\(req\)/);
+ assert.match(read('src/app/api/admin/support/route.ts'),/replies:/);
+ const adminId=read('src/app/api/admin/support/[id]/route.ts');
+ assert.match(adminId,/supportStatusPatchSchema/);assert.match(adminId,/author:'ADMIN'/);
+ assert.match(read('src/app/admin/page.tsx'),/Dúvidas pré-compra/);
+ assert.match(read('src/app/admin/page.tsx'),/Responder no chat/);
+ assert.ok(fs.existsSync('src/app/duvidas/page.tsx'));
+ assert.match(read('src/app/duvidas/page.tsx'),/SupportChat/);
+ const chat=read('src/components/support-chat.tsx');
+ assert.match(chat,/localStorage/);assert.match(chat,/setInterval\(\(\)=>load\(saved\),5000\)/);
+ assert.match(chat,/x-support-token/);
+ assert.match(read('src/components/support-float.tsx'),/SupportChat/);
+ assert.match(read('src/app/layout.tsx'),/SupportFloat/);
+ assert.match(read('src/components/header.tsx'),/href="\/duvidas"/);
+ for(const f of ['src/components/support-float.tsx','src/components/support-chat.tsx','src/app/duvidas/page.tsx','.env.example']){
+  assert.doesNotMatch(read(f),/wa\.me|NEXT_PUBLIC_SUPPORT_WHATSAPP/)}});
+
+test('avaliação 5 estrelas: modelo, API, cards, produto e moderação admin',()=>{
+ assert.match(read('prisma/schema.prisma'),/model Review/);
+ assert.match(read('prisma/schema.prisma'),/approved Boolean @default\(true\)/);
+ assert.ok(fs.existsSync('prisma/migrations/20261219050000_product_reviews/migration.sql'));
+ assert.match(read('src/lib/validation.ts'),/reviewSchema=z\.object/);
+ assert.match(read('src/lib/validation.ts'),/rating:z\.number\(\)\.int\(\)\.min\(1\)\.max\(5\)/);
+ const pub=read('src/app/api/reviews/route.ts');
+ assert.match(pub,/reviewSchema\.safeParse/);assert.match(pub,/rateLimit\(clientKey\(req,'review'\),5/);
+ assert.match(pub,/currentUser/);
+ assert.match(read('src/lib/catalog.ts'),/ratingAverage/);
+ assert.match(read('src/lib/catalog.ts'),/reviews:\{where:\{approved:true\}/);
+ assert.match(read('src/components/product-card.tsx'),/RatingStars/);
+ assert.match(read('src/app/produto/[slug]/page.tsx'),/ProductReviews/);
+ assert.match(read('src/components/product-reviews.tsx'),/Avaliar este produto/);
+ assert.match(read('src/app/api/admin/reviews/route.ts'),/isAdmin\(req\)/);
+ assert.match(read('src/app/api/admin/reviews/[id]/route.ts'),/DELETE/);
+ assert.match(read('src/app/admin/page.tsx'),/Avaliações \(/);
+ assert.match(read('src/app/admin/page.tsx'),/Despublicar/);});
