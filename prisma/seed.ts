@@ -14,9 +14,9 @@ const products=[
 ['set-pve-raid','Set PvE de Raid','sets',34990,null,6,'♝','Premium','1 semana','Progressão assistida para montar conjunto PvE competitivo.']] as const;
 async function main(){
  for(const [i,[slug,name]] of categories.entries()) await prisma.category.upsert({where:{slug},update:{name,sortOrder:i},create:{slug,name,sortOrder:i}});
- for(const [slug,name,cat,priceCents,oldPriceCents,stock,icon,badge,delivery,description] of products){
+ for(const [index,[slug,name,cat,priceCents,oldPriceCents,stock,icon,badge,delivery,description]] of products.entries()){
   const category=await prisma.category.findUniqueOrThrow({where:{slug:cat}});
-  await prisma.product.upsert({where:{slug},update:{name,description,categoryId:category.id,icon,delivery},create:{slug,name,description,categoryId:category.id,priceCents,oldPriceCents,stock,icon,badge,delivery,status:'ACTIVE'}});
+  await prisma.product.upsert({where:{slug},update:{name,description,categoryId:category.id,icon,delivery,featured:index<5},create:{slug,name,description,categoryId:category.id,priceCents,oldPriceCents,stock,icon,badge,delivery,status:'ACTIVE',featured:index<5}});
  }
  if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD_HASH) await prisma.adminUser.upsert({where:{email:process.env.ADMIN_EMAIL},update:{passwordHash:process.env.ADMIN_PASSWORD_HASH},create:{name:'Administrador wow-ed',email:process.env.ADMIN_EMAIL,passwordHash:process.env.ADMIN_PASSWORD_HASH}});
 }
