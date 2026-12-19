@@ -5,7 +5,7 @@ import {cancelPendingOrder} from '@/lib/orders';
 
 function valid(req: Request, dataId: string) {
   const secret = process.env.MERCADO_PAGO_WEBHOOK_SECRET;
-  if (!secret) return true; // status é confirmado na API do MP abaixo
+  if (!secret) return process.env.NODE_ENV !== 'production'; // produção: fail-closed
   const sig = req.headers.get('x-signature') || '';
   const parts = Object.fromEntries(sig.split(',').map((x) => x.trim().split('=')));
   if (!parts.ts || !parts.v1) return false;
@@ -18,10 +18,13 @@ function valid(req: Request, dataId: string) {
 async function handle(req: Request) {
   const url = new URL(req.url);
   const body = await req.json().catch(() => ({}));
+  if (process.env.NODE_ENV === 'production' && !process.env.MERCADO_PAGO_WEBHOOK_SECRET)
+    return NextResponse.json({ok: false, message: 'MERCADO_PAGO_WEBHOOK_SECRET não configurado'}, {status: 503});
   const dataId = String(body?.data?.id || url.searchParams.get('data.id') || url.searchParams.get('id') || '');
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(dataId)) return NextResponse.json({ok: false}, {status: 400});
   if (!valid(req, dataId)) return NextResponse.json({ok: false}, {status: 401});
   if (hasDatabase() && dataId && process.env.MERCADO_PAGO_ACCESS_TOKEN) {
-    const res = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
+    const res = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`, {
       headers: {Authorization: `Bearer ${process.env.MERCADO_PAGO_ACCESS_TOKEN}`},
     });
     if (res.ok) {
@@ -33,10 +36,11 @@ async function handle(req: Request) {
         const paidCents = Math.round(Number(pay.transaction_amount) * 100);
         const amountOk = paidCents === order.totalCents && pay.currency_id === 'BRL';
         const approved = pay.status === 'approved' && amountOk;
-        const dead = ['rejected', 'cancelled', 'refunded', 'charged_back'].includes(pay.status);
+        const refunded = ['refunded', 'charged_back'].includes(pay.status) && amountOk;
+        const dead = ['rejected', 'cancelled'].includes(pay.status);
         const paymentData = {
           externalId: String(pay.id),
-          status: approved ? 'APPROVED' : dead ? 'REJECTED' : 'PENDING',
+          status: approved ? 'APPROVED' : refunded ? 'REFUNDED' : dead ? 'REJECTED' : 'PENDING',
           method: String(pay.payment_method_id || 'checkout_pro'),
           rawPayload: pay,
         } as const;
@@ -54,6 +58,11 @@ async function handle(req: Request) {
             where: {id: order.id, status: 'PENDING'},
             data: {status: 'PAID'},
           });
+        } else if (refunded) {
+          await prisma.order.updateMany({
+            where: {id: order.id, status: 'PAID'},
+            data: {status: 'REFUNDED'},
+          });
         } else if (dead) {
           // Pagamento recusado/cancelado: cancela o pedido e devolve o estoque.
           await cancelPendingOrder(order.id);
@@ -65,4 +74,3 @@ async function handle(req: Request) {
 }
 
 export const POST = handle;
-export const GET = handle;

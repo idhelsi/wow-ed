@@ -3,9 +3,9 @@ import {prisma, hasDatabase} from '@/lib/db';
 import {authSchema} from '@/lib/validation';
 import {hashPassword, createSession, rateLimit, clientKey} from '@/lib/security';
 import {mergeGuestCartOnLogin} from '@/lib/services/cart';
-import {fail,invalid,dbMissing} from '@/lib/api';
+import {fail,invalid,dbMissing,checkOrigin} from '@/lib/api';
 
-export async function POST(req: Request) {
+export async function POST(req: Request) {const o=checkOrigin(req);if(o)return o;
   if (!rateLimit(clientKey(req, 'register'), 5)) {
     return fail('RATE_LIMITED','Muitas tentativas',429);
   }

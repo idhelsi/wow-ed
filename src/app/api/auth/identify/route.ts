@@ -2,9 +2,9 @@ import {NextResponse} from 'next/server';
 import {prisma,hasDatabase} from '@/lib/db';
 import {identifySchema} from '@/lib/validation';
 import {rateLimit,clientKey} from '@/lib/security';
-import {fail,invalid,dbMissing} from '@/lib/api';
+import {fail,invalid,dbMissing,checkOrigin} from '@/lib/api';
 // Etapa 1 do dialog: e-mail -> decide login ou cadastro (rate limited).
-export async function POST(req:Request){
+export async function POST(req:Request){const o=checkOrigin(req);if(o)return o;
  if(!rateLimit(clientKey(req,'identify'),10))return fail('RATE_LIMITED','Muitas tentativas. Aguarde.',429);
  if(!hasDatabase())return dbMissing();
  const p=identifySchema.safeParse(await req.json().catch(()=>null));
