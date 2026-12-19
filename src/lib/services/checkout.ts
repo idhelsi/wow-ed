@@ -1,7 +1,7 @@
 import 'server-only';
 import {prisma,hasDatabase} from '../db';
 import {createCharge} from '../payments';
-import {cancelPendingOrder} from '../orders';
+import {cancelPendingOrder,expireStalePendingOrders} from '../orders';
 import {createAddress} from './addresses';
 import {products as fallback} from '@/data/products';
 import type {CheckoutInput} from '../validation';
@@ -22,6 +22,7 @@ export async function checkout(d:CheckoutInput,user:{id:string;email:string}|nul
    return {...charge,orderId:code,total,persisted:false,message:charge.message+' DATABASE_URL ausente: pedido não persistido.'}}
   catch(e){throw new CheckoutError(e instanceof Error?e.message:'Erro ao criar cobrança',502)}
  }
+ await expireStalePendingOrders().catch(()=>{});
  const order=await prisma.$transaction(async (tx:Prisma.TransactionClient)=>{
   let customer=user?await tx.customer.findUnique({where:{id:user.id}}):null;
   if(!customer){const existing=await tx.customer.findUnique({where:{email:d.email.toLowerCase()}});
