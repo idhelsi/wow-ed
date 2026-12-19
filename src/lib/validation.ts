@@ -24,4 +24,17 @@ export const checkoutSchema=z.object({provider:z.enum(['mercado_pago','inter']),
 export type CheckoutInput=z.infer<typeof checkoutSchema>;
 export const cartSchema=z.object({items:z.array(z.object({productId:z.string().min(1),slug:z.string().optional(),qty:z.number().int().min(0).max(99)})).max(50)});
 export const catalogQuerySchema=z.object({cat:z.enum(['todos','gold','montarias','pvp','keystone','sets']).catch('todos'),q:z.string().trim().max(80).catch('')});
+// Chat de dúvidas pré-compra: contato livre (e-mail ou telefone). `website`
+// é honeypot anti-spam: campo escondido no formulário, humano deixa vazio.
+export const supportSchema=z.object({name:z.string().trim().min(2).max(100),contact:z.string().trim().min(3).max(120),message:z.string().trim().min(2).max(2000),website:z.string().max(0).optional()});
+export type SupportInput=z.infer<typeof supportSchema>;
+// Mensagem seguinte na conversa (visitante ou admin).
+export const supportReplySchema=z.object({message:z.string().trim().min(1).max(2000),website:z.string().max(0).optional()});
+export const supportStatusPatchSchema=z.object({status:z.enum(['OPEN','ANSWERED'])});
 export const profileSchema=z.object({name:z.string().trim().min(2).max(100),phone:z.string().trim().max(30).nullable().optional(),avatarUrl:z.string().max(700000).refine(v=>/^https:\/\//.test(v)||/^data:image\/(jpeg|png|webp);base64,/.test(v),'Imagem inválida').nullable().optional()});
+
+// Avaliação 5 estrelas: nome opcional (logado usa o nome da conta),
+// comentário opcional, honeypot anti-spam `website`.
+export const reviewSchema=z.object({slug:z.string().trim().regex(/^[a-z0-9-]+$/).max(160),name:z.string().trim().max(100).optional(),rating:z.number().int().min(1).max(5),comment:z.string().trim().max(1000).optional(),website:z.string().max(0).optional()});
+export type ReviewInput=z.infer<typeof reviewSchema>;
+export const reviewPatchSchema=z.object({approved:z.boolean()});
