@@ -6,7 +6,7 @@ const cats=[['gold','Gold'],['montarias','Montarias'],['rush-pvp','Rush PvP'],['
 const empty:Form={name:'',slug:'',description:'',categorySlug:'gold',categoryName:'Gold',price:'',oldPrice:'',stock:'1',imageUrl:'',icon:'◆',badge:'',delivery:'Entrega combinada no jogo',status:'DRAFT'};
 const slugify=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 export default function Page(){
- const [token,setToken]=useState(()=>typeof window==='undefined'?'':localStorage.getItem('wow-admin-token')||'');
+ const [token,setToken]=useState(()=>typeof window==='undefined'?'':sessionStorage.getItem('wow-admin-token')||'');
  const [products,setProducts]=useState<Product[]>([]);const [orders,setOrders]=useState<unknown[]>([]);
  const [form,setForm]=useState<Form>(empty);const [editing,setEditing]=useState('');const [msg,setMsg]=useState('');
  const headers=()=>({Authorization:`Bearer ${token}`,'Content-Type':'application/json'});
@@ -16,13 +16,13 @@ export default function Page(){
  function edit(p:Product){setEditing(p.id);setForm({name:p.name,slug:p.slug,description:p.description,categorySlug:p.category,categoryName:p.categoryName||p.category,price:String(p.price),oldPrice:p.oldPrice?String(p.oldPrice):'',stock:String(p.stock),imageUrl:p.imageUrl||'',icon:p.icon,badge:p.badge||'',delivery:p.delivery,status:p.status||'ACTIVE'});window.scrollTo({top:0,behavior:'smooth'})}
  async function onImage(file?:File){if(!file)return;if(!file.type.startsWith('image/')){setMsg('Escolha um arquivo de imagem.');return}
   const bmp=await createImageBitmap(file);const scale=Math.min(1,900/bmp.width);const c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d')!.drawImage(bmp,0,0,c.width,c.height);set('imageUrl',c.toDataURL('image/jpeg',0.82));setMsg('Imagem pronta. Salve o produto para gravar.')}
- async function submit(e:React.FormEvent){e.preventDefault();localStorage.setItem('wow-admin-token',token);
+ async function submit(e:React.FormEvent){e.preventDefault();sessionStorage.setItem('wow-admin-token',token);
   const body={...form,slug:form.slug||slugify(form.name),price:Number(form.price.replace(',','.')),oldPrice:form.oldPrice?Number(form.oldPrice.replace(',','.')):null,stock:Number(form.stock),imageUrl:form.imageUrl||null,badge:form.badge||null};
   const r=await fetch(editing?`/api/products/${editing}`:'/api/products',{method:editing?'PATCH':'POST',headers:headers(),body:JSON.stringify(body)});const d=await r.json();setMsg(r.ok?'✅ Produto salvo no banco.':(d.message||'Erro ao salvar'));if(r.ok){setForm(empty);setEditing('');load()}}
  async function del(id:string){if(!confirm('Excluir este produto?'))return;const r=await fetch(`/api/products/${id}`,{method:'DELETE',headers:headers()});setMsg(r.ok?'Produto excluído.':'Erro ao excluir');load()}
  return <section className="panel" style={{maxWidth:1200}}><h1>Admin wow-ed</h1>
- <label>Senha do admin (ADMIN_TOKEN)<input type="password" autoComplete="current-password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Cole o token da Vercel"/><small>Fica salvo só neste navegador.</small></label>
- <button className="btn" onClick={()=>{localStorage.setItem('wow-admin-token',token);load()}}>Entrar / atualizar</button>{msg&&<p className="notice">{msg}</p>}
+ <label>Senha do admin (ADMIN_TOKEN)<input type="password" autoComplete="current-password" value={token} onChange={e=>setToken(e.target.value)} placeholder="Cole o token da Vercel"/><small>Fica salvo só nesta aba (sessionStorage).</small></label>
+ <button className="btn" onClick={()=>{sessionStorage.setItem('wow-admin-token',token);load()}}>Entrar / atualizar</button>{msg&&<p className="notice">{msg}</p>}
  <div className="admin-grid"><form onSubmit={submit}><h2>{editing?'✏️ Editar':'➕ Adicionar'} produto</h2>
  <label>Nome do produto *<input required placeholder="Ex.: 100.000 Gold" value={form.name} onChange={e=>{set('name',e.target.value);if(!editing)set('slug',slugify(e.target.value))}}/></label>
  <label>Endereço do produto (slug) *<input required pattern="[a-z0-9-]+" placeholder="100000-gold" value={form.slug} onChange={e=>set('slug',slugify(e.target.value))}/><small>Preenche sozinho pelo nome. Só letras minúsculas, números e hífen.</small></label>
