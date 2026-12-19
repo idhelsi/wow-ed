@@ -6,7 +6,7 @@ import {AuthDialog} from './auth-dialog';
 export function Header(){
  const count=useCartStore(s=>s.lines.reduce((n,l)=>n+l.qty,0));
  const [open,setOpen]=useState(false);
- const links=<><Link href="/#catalogo" onClick={()=>setOpen(false)}>Catálogo</Link><Link href="/pedidos" onClick={()=>setOpen(false)}>Pedidos</Link></>;
+ const links=<><Link href="/#catalogo" onClick={()=>setOpen(false)}>Catálogo</Link><Link href="/pedidos" onClick={()=>setOpen(false)}>Pedidos</Link><Link href="/duvidas" onClick={()=>setOpen(false)}>Dúvidas</Link></>;
  return <header className="header">
   <button className="menu-btn" aria-label="Abrir menu" aria-expanded={open} onClick={()=>setOpen(true)}>☰</button>
   <Link className="logo" href="/">WOW<span>-ED</span></Link>
