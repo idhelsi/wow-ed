@@ -1,5 +1,5 @@
 export type Category='gold'|'montarias'|'pvp'|'keystone'|'sets';
-export type Product={id:string;slug:string;name:string;category:Category;categoryName?:string;description:string;price:number;oldPrice?:number;badge?:string;delivery:string;icon:string;stock:number;imageUrl?:string;status?:string;featured?:boolean};
+export type Product={id:string;slug:string;name:string;category:Category;categoryName?:string;description:string;price:number;oldPrice?:number;badge?:string;delivery:string;icon:string;stock:number;imageUrl?:string;status?:string;featured?:boolean;ratingAverage?:number;ratingCount?:number};
 export const categoryLabels:Record<Category,string>={gold:'Gold',montarias:'Montarias',pvp:'Rush PvP',keystone:'Keystone',sets:'Sets'};
 export const products:Product[]=[
 {id:'g1',slug:'100k-gold',name:'100.000 Gold',category:'gold',description:'Entrega segura por correio ou troca direta no servidor escolhido.',price:49.9,badge:'Mais vendido',delivery:'15–60 min',icon:'◆',stock:99,featured:true},
