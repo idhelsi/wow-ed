@@ -24,11 +24,15 @@ export const checkoutSchema=z.object({provider:z.enum(['mercado_pago','inter']),
 export type CheckoutInput=z.infer<typeof checkoutSchema>;
 export const cartSchema=z.object({items:z.array(z.object({productId:z.string().min(1),slug:z.string().optional(),qty:z.number().int().min(0).max(99)})).max(50)});
 export const catalogQuerySchema=z.object({cat:z.enum(['todos','gold','montarias','pvp','keystone','sets']).catch('todos'),q:z.string().trim().max(80).catch('')});
-// Chat de dúvidas pré-compra: contato livre (e-mail ou telefone). `website`
-// é honeypot anti-spam: campo escondido no formulário, humano deixa vazio.
-export const supportSchema=z.object({name:z.string().trim().min(2).max(100),contact:z.string().trim().min(3).max(120),message:z.string().trim().min(2).max(2000),website:z.string().max(0).optional()});
+// Suporte novo: primeiro as perguntas frequentes cadastradas no admin;
+// só depois, com login, o cliente abre conversa salva na conta. Não há
+// cadastro de nome/contato. `website` é honeypot anti-spam.
+export const faqSchema=z.object({question:z.string().trim().min(5).max(240),answer:z.string().trim().min(5).max(4000),sortOrder:z.number().int().min(-10000).max(10000).default(0),active:z.boolean().default(true)});
+export type FaqInput=z.infer<typeof faqSchema>;
+export const faqPatchSchema=z.object({question:z.string().trim().min(5).max(240).optional(),answer:z.string().trim().min(5).max(4000).optional(),sortOrder:z.number().int().min(-10000).max(10000).optional(),active:z.boolean().optional()}).refine(v=>Object.keys(v).length>0,'Informe ao menos um campo');
+export const supportSchema=z.object({message:z.string().trim().min(2).max(2000),faqId:z.string().trim().min(1).max(80).optional(),website:z.string().max(0).optional()});
 export type SupportInput=z.infer<typeof supportSchema>;
-// Mensagem seguinte na conversa (visitante ou admin).
+// Mensagem seguinte na conversa (cliente logado ou admin).
 export const supportReplySchema=z.object({message:z.string().trim().min(1).max(2000),website:z.string().max(0).optional()});
 export const supportStatusPatchSchema=z.object({status:z.enum(['OPEN','ANSWERED'])});
 export const profileSchema=z.object({name:z.string().trim().min(2).max(100),phone:z.string().trim().max(30).nullable().optional(),avatarUrl:z.string().max(700000).refine(v=>/^https:\/\//.test(v)||/^data:image\/(jpeg|png|webp);base64,/.test(v),'Imagem inválida').nullable().optional()});
