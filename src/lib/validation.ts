@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {PIX_DISCOUNT_MAX} from './pix-discount';
 // Schemas compartilhados front/back (mesma validação no formulário e na rota).
 export const identifySchema=z.object({email:z.string().trim().email().max(254)});
 export const loginSchema=z.object({email:z.string().trim().email().max(254),password:z.string().min(10).max(128)});
@@ -18,9 +19,16 @@ export const addressSchema=z.object({
 export type AddressInput=z.infer<typeof addressSchema>;
 export const productSchema=z.object({name:z.string().trim().min(2).max(160),slug:z.string().trim().regex(/^[a-z0-9-]+$/).max(160),description:z.string().trim().min(3).max(2000),categorySlug:z.string().trim().regex(/^[a-z0-9-]+$/),categoryName:z.string().trim().min(2).max(80).optional(),price:z.number().positive().max(100000),oldPrice:z.number().positive().max(100000).nullable().optional(),stock:z.number().int().min(0).max(100000),imageUrl:z.string().max(700000).refine(v=>/^https?:\/\//.test(v)||/^data:image\/(jpeg|png|webp);base64,/.test(v),'Imagem inválida').nullable().optional(),icon:z.string().max(8).optional(),badge:z.string().max(40).nullable().optional(),delivery:z.string().max(80).optional(),status:z.enum(['ACTIVE','DRAFT','ARCHIVED']).default('ACTIVE'),featured:z.boolean().default(false)});
 export const featuredPatchSchema=z.object({featured:z.boolean()});
-export const checkoutSchema=z.object({provider:z.enum(['mercado_pago','inter']),name:z.string().trim().min(2).max(100),email:z.string().trim().email(),character:z.string().trim().min(2).max(80),server:z.string().trim().min(2).max(80),faction:z.string().trim().min(2).max(80),notes:z.string().max(1000).optional(),
+// Configuração da loja no admin: desconto Pix inteiro de 0 a 50 (0 desliga).
+export const storeConfigSchema=z.object({pixDiscountPercent:z.number().int().min(0).max(PIX_DISCOUNT_MAX)});
+export type StoreConfigInput=z.infer<typeof storeConfigSchema>;
+// paymentMethod é a escolha Pix/cartão dentro do provedor. Inter é só Pix:
+// cartão com Inter é recusado aqui, antes de qualquer pedido ser criado.
+export const checkoutSchema=z.object({provider:z.enum(['mercado_pago','inter']),paymentMethod:z.enum(['pix','card']).default('pix'),name:z.string().trim().min(2).max(100),email:z.string().trim().email(),character:z.string().trim().min(2).max(80),server:z.string().trim().min(2).max(80),faction:z.string().trim().min(2).max(80),notes:z.string().max(1000).optional(),
  address:addressSchema.optional(),saveAddress:z.boolean().optional(),
- items:z.array(z.object({productId:z.string().min(1),slug:z.string().optional(),qty:z.number().int().min(1).max(99)})).min(1).max(50)});
+ items:z.array(z.object({productId:z.string().min(1),slug:z.string().optional(),qty:z.number().int().min(1).max(99)})).min(1).max(50)})
+ .superRefine((v,ctx)=>{if(v.provider==='inter'&&v.paymentMethod!=='pix')
+  ctx.addIssue({code:'custom',path:['paymentMethod'],message:'Inter aceita apenas Pix'});});
 export type CheckoutInput=z.infer<typeof checkoutSchema>;
 export const cartSchema=z.object({items:z.array(z.object({productId:z.string().min(1),slug:z.string().optional(),qty:z.number().int().min(0).max(99)})).max(50)});
 export const catalogQuerySchema=z.object({cat:z.enum(['todos','gold','montarias','pvp','keystone','sets']).catch('todos'),q:z.string().trim().max(80).catch('')});
