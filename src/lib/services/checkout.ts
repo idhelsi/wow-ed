@@ -1,6 +1,6 @@
 import 'server-only';
 import {prisma,hasDatabase} from '../db';
-import {createCharge} from '../payments';
+import {createCharge,paymentProviderConfigured,safePaymentPayload,type Charge} from '../payments';
 import {cancelPendingOrder,expireStalePendingOrders} from '../orders';
 import {createAddress} from './addresses';
 import {products as fallback} from '@/data/products';
@@ -10,17 +10,38 @@ import crypto from 'node:crypto';
 
 export class CheckoutError extends Error{constructor(message:string,public status=400){super(message)}}
 
+const PAYMENT_UNAVAILABLE_MESSAGE='O pagamento online ainda não está liberado. Fale com a gente no chat de dúvidas para finalizar sua compra.';
+const PAYMENT_FAILED_MESSAGE='Não foi possível iniciar o pagamento agora. Tente de novo em instantes.';
+
+// Barreira antes de qualquer escrita: sem pagamento real configurado em
+// produção, nenhum pedido é criado, nenhum estoque baixa e nenhum dado
+// pessoal novo é gravado.
+function assertPaymentAvailable(provider:'mercado_pago'|'inter'){
+ if(!paymentProviderConfigured(provider))throw new CheckoutError(PAYMENT_UNAVAILABLE_MESSAGE,503);
+}
+
+// Resposta mínima ao navegador: nada de ecoar nome/e-mail/telefone/endereço
+// nem ids internos do provedor de volta para o cliente.
+function checkoutResponse(charge:Charge,code:string,total:number){
+ return {orderId:code,status:charge.status,total,provider:charge.provider,
+  ...(charge.checkoutUrl?{checkoutUrl:charge.checkoutUrl}:{}),
+  ...(charge.pixCopyPaste?{pixCopyPaste:charge.pixCopyPaste}:{}),
+  message:charge.message};
+}
+
 // Service de checkout: rota só valida e chama. Preço/estoque conferidos no
 // servidor, baixa em transação, snapshot de item/endereço congelado no pedido.
 export async function checkout(d:CheckoutInput,user:{id:string;email:string}|null){
+ assertPaymentAvailable(d.provider);
  const code='WE'+crypto.randomBytes(9).toString('hex').toUpperCase();
  if(!hasDatabase()){
+  if(process.env.NODE_ENV==='production')throw new CheckoutError(PAYMENT_UNAVAILABLE_MESSAGE,503);
   const items=[];for(const i of d.items){const p=fallback.find(x=>(x.id===i.productId||x.slug===i.slug)&&(!x.status||x.status==='ACTIVE'));
    if(!p)throw new CheckoutError('Produto inválido');items.push({name:p.name,qty:i.qty,price:p.price})}
   const total=items.reduce((s,i)=>s+i.price*i.qty,0);
   try{const charge=await createCharge(d.provider,{code,email:d.email,total,items});
-   return {...charge,orderId:code,total,persisted:false,message:charge.message+' DATABASE_URL ausente: pedido não persistido.'}}
-  catch(e){throw new CheckoutError(e instanceof Error?e.message:'Erro ao criar cobrança',502)}
+   return checkoutResponse(charge,code,total)}
+  catch{throw new CheckoutError(PAYMENT_FAILED_MESSAGE,503)}
  }
  await expireStalePendingOrders().catch(()=>{});
  const order=await prisma.$transaction(async (tx:Prisma.TransactionClient)=>{
@@ -51,14 +72,14 @@ export async function checkout(d:CheckoutInput,user:{id:string;email:string}|nul
  let charge;
  try{charge=await createCharge(d.provider,{code,email:d.email,total,items})}
  catch{await cancelPendingOrder(order.id).catch(()=>{});
-  throw new CheckoutError('Não foi possível criar a cobrança; pedido cancelado e estoque devolvido. Tente de novo.',502)}
+  throw new CheckoutError(PAYMENT_FAILED_MESSAGE,503)}
  await prisma.payment.create({data:{orderId:order.id,
   provider:charge.provider==='mercado_pago'?'MERCADO_PAGO':charge.provider==='inter'?'INTER':'DEMO',
   method:d.provider==='mercado_pago'?'checkout_pro':'pix',
   status:charge.provider==='demo'?'DEMO_PENDING':'PENDING',amountCents:order.totalCents,
   externalId:charge.externalId||charge.txid,preferenceId:charge.preferenceId,
-  checkoutUrl:charge.checkoutUrl,pixCopyPaste:charge.pixCopyPaste,rawPayload:charge.raw as never}});
+  checkoutUrl:charge.checkoutUrl,pixCopyPaste:charge.pixCopyPaste,rawPayload:safePaymentPayload({provider:charge.provider,status:charge.status,externalId:charge.externalId||charge.txid,preferenceId:charge.preferenceId})}});
  if(user){const cart=await prisma.cart.findUnique({where:{customerId:user.id}});
   if(cart)await prisma.cartItem.deleteMany({where:{cartId:cart.id}})}
- return {...charge,orderId:code,total,persisted:true};
+ return checkoutResponse(charge,code,total);
 }
