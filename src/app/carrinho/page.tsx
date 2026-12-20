@@ -1,10 +1,23 @@
 'use client';
 import Link from 'next/link';
+import {useEffect,useState} from 'react';
 import {useStore} from '@/lib/store';
 import {money} from '@/data/products';
+import {normalizePixDiscountPercent,pixDiscountCents} from '@/lib/pix-discount';
 
 export default function Page(){
  const s=useStore();
+ const [pixDiscountPercent,setPixDiscountPercent]=useState(0);
+ useEffect(()=>{
+  let alive=true;
+  fetch('/api/checkout/availability',{cache:'no-store'})
+   .then(r=>r.ok?r.json():null)
+   .then(d=>{if(alive)setPixDiscountPercent(normalizePixDiscountPercent(d?.pixDiscountPercent))})
+   .catch(()=>{});
+  return()=>{alive=false};
+ },[]);
+ const subtotalCents=s.items.reduce((sum,i)=>sum+Math.round(i.product.price*100)*i.qty,0);
+ const discountCents=pixDiscountCents(subtotalCents,pixDiscountPercent,'pix');
  return <section className="panel cart-panel">
   <div className="checkout-top"><h1>Meu Carrinho</h1><Link className="checkout-continue" href="/#catalogo">Continuar Comprando</Link></div>
   {!s.items.length&&<p>Seu carrinho está vazio.</p>}
@@ -29,7 +42,14 @@ export default function Page(){
     <button type="button" className="cart-remove" onClick={()=>s.remove(i.product.id)}>Remover</button>
    </div>
   </div>)}
-  <h2>Total: {money(s.total)}</h2>
+  {pixDiscountPercent>0&&s.items.length>0
+   ?<div className="cart-totals">
+     <div className="line"><span>Subtotal</span><span>{money(subtotalCents/100)}</span></div>
+     <div className="line pix-discount-line"><span>Desconto Pix (-{pixDiscountPercent}%)</span><span>-{money(discountCents/100)}</span></div>
+     <div className="line cart-total-pix"><span>Total no Pix</span><strong className="pix-price">{money((subtotalCents-discountCents)/100)}</strong></div>
+     <div className="line"><span>Total no cartão</span><span>{money(subtotalCents/100)}</span></div>
+    </div>
+   :<h2>Total: {money(s.total)}</h2>}
   {s.items.length>0&&<Link className="btn" href="/checkout">Ir ao checkout</Link>}
  </section>;
 }
