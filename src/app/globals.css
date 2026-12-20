@@ -146,8 +146,14 @@ footer{font-family:var(--font-manrope),Manrope,Arial,sans-serif}
 .shop-logo{white-space:nowrap;text-decoration:none}
 .shop-logo .logo-img{height:52px;width:auto;max-width:150px;object-fit:contain;display:block}
 .shop-search{display:flex;align-items:center;gap:8px;justify-self:center;width:100%;background:#fff;color:#17202b;border-radius:999px;padding:5px 6px 5px 16px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.shop-search:focus-within{box-shadow:0 0 0 2px rgba(231,198,106,.65),0 8px 24px rgba(0,0,0,.22)}
 .shop-search select,.shop-search input{width:auto;margin:0;padding:8px 2px;border:0;background:transparent;color:#17202b;font:inherit;outline:none}
-.shop-search select{max-width:118px;font-weight:600;cursor:pointer}
+.shop-search-select-wrap{position:relative;display:inline-flex;align-items:center;flex:none;background:transparent;border:0;box-shadow:none}
+.shop-search select{max-width:118px;font-weight:600;cursor:pointer;appearance:none;-webkit-appearance:none;background:transparent;border:0;border-radius:0;box-shadow:none;padding-right:18px}
+.shop-search select:hover,.shop-search select:focus,.shop-search select:active{background:transparent;border:0;box-shadow:none;outline:none}
+.shop-search-chevron{position:absolute;right:2px;pointer-events:none;color:#5b6572;font-size:15px;line-height:1}
+.catalog-search-note{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 4px;color:#ddd6fe}
+.catalog-search-note a{color:#f5d67b;text-decoration:underline;text-underline-offset:3px;font-size:14px}
 .shop-search input{flex:1;min-width:0}
 .shop-search input::placeholder{color:#77808c;font-style:italic}
 .shop-search-divider{width:1px;height:26px;background:#d5dae1;flex:none}
@@ -224,6 +230,7 @@ footer{font-family:var(--font-manrope),Manrope,Arial,sans-serif}
 .checkout-note{margin-top:16px;line-height:1.55;opacity:.84}
 .checkout-form-fields{margin-top:20px}
 .shop-header :focus-visible,.shop-drawer :focus-visible,.cart-popover :focus-visible,.checkout-shell :focus-visible{outline:3px solid var(--shop-focus);outline-offset:2px}
+.shop-header .shop-search select:focus-visible,.shop-header .shop-search input:focus-visible{outline:none;box-shadow:none;background:transparent;border:0}
 @media(max-width:900px){.checkout-grid{grid-template-columns:1fr}.checkout-payment-col{order:2}}
 @media(max-width:767px){
  .shop-header{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"menu logo actions" "search search search";gap:10px 12px;padding:12px 14px}
