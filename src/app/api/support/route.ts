@@ -1,24 +1,55 @@
-import crypto from 'node:crypto';
 import {NextResponse} from 'next/server';
 import {prisma,hasDatabase} from '@/lib/db';
 import {supportSchema} from '@/lib/validation';
-import {rateLimit,clientKey,tokenHash} from '@/lib/security';
-import {fail,invalid,dbMissing,checkOrigin} from '@/lib/api';
+import {rateLimit,clientKey,currentUser} from '@/lib/security';
+import {fail,invalid,dbMissing,checkOrigin,unauthorized} from '@/lib/api';
+import {supportThreadDto,supportThreadSelect} from '@/lib/services/support';
 
-// Abre a conversa do chat de dúvidas pré-compra: sem login, validado, com
-// rate limit por IP (5 conversas a cada 10 minutos) + honeypot no schema.
-// Devolve um token aleatório que o navegador guarda no localStorage para
-// continuar a conversa e ler as respostas; no banco fica só o hash.
+// Conversas do cliente logado. Sem login não há chat nem formulário de
+// nome/contato: primeiro a pessoa lê as perguntas frequentes em /duvidas.
+export async function GET(req:Request){
+ if(!rateLimit(clientKey(req,'support-list'),120,60000))
+  return fail('RATE_LIMITED','Muitas consultas. Aguarde um pouco.',429);
+ if(!hasDatabase())return dbMissing();
+ const user=await currentUser();
+ if(!user)return unauthorized();
+ const rows=await prisma.supportMessage.findMany({
+  where:{customerId:user.id},
+  orderBy:{updatedAt:'desc'},
+  take:50,
+  select:supportThreadSelect,
+ });
+ return NextResponse.json(rows.map(supportThreadDto));
+}
+
 export async function POST(req:Request){
  const o=checkOrigin(req);if(o)return o;
- if(!rateLimit(clientKey(req,'support'),5,10*60000))
-  return fail('RATE_LIMITED','Muitas conversas novas. Aguarde alguns minutos e tente de novo.',429);
  if(!hasDatabase())return dbMissing();
+ const user=await currentUser();
+ if(!user)return unauthorized();
+ if(!rateLimit(clientKey(req,'support'),5,10*60000)||
+    !rateLimit(`support-customer:${user.id}`,5,10*60000))
+  return fail('RATE_LIMITED','Muitas conversas novas. Aguarde alguns minutos e tente de novo.',429);
  const parsed=supportSchema.safeParse(await req.json().catch(()=>null));
- if(!parsed.success)
-  return invalid('Confira nome, contato e mensagem.');
- const {name,contact,message}=parsed.data;
- const token=crypto.randomBytes(32).toString('base64url');
- const row=await prisma.supportMessage.create({data:{name,contact,message,tokenHash:tokenHash(token)}});
- return NextResponse.json({ok:true,id:row.id,status:row.status,token},{status:201});
+ if(!parsed.success)return invalid('Escreva sua dúvida para a loja.');
+ let faq:null|{id:string;question:string}=null;
+ if(parsed.data.faqId){
+  faq=await prisma.faq.findFirst({
+   where:{id:parsed.data.faqId,active:true},
+   select:{id:true,question:true},
+  });
+  if(!faq)return invalid('Pergunta de origem inválida.');
+ }
+ const row=await prisma.supportMessage.create({
+  data:{
+   customerId:user.id,
+   faqId:faq?.id||null,
+   faqQuestion:faq?.question||null,
+   name:user.name,
+   contact:user.email,
+   message:parsed.data.message,
+  },
+  select:supportThreadSelect,
+ });
+ return NextResponse.json({ok:true,thread:supportThreadDto(row)},{status:201});
 }
