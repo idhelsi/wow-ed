@@ -42,10 +42,13 @@ export function Header(){
   <Link className="logo shop-logo" href="/" aria-label="WOW-ED — início">WOW<span>-ED</span></Link>
   <form className="shop-search" method="get" action="/" role="search">
    <label className="sr-only" htmlFor="shop-search-category">Categoria da busca</label>
-   <select id="shop-search-category" name="cat" defaultValue="todos" aria-label="Categoria da busca">
-    <option value="todos">Tudo</option>
-    {Object.entries(categoryLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}
-   </select>
+   <span className="shop-search-select-wrap">
+    <select id="shop-search-category" name="cat" defaultValue="todos" aria-label="Categoria da busca">
+     <option value="todos">Tudo</option>
+     {Object.entries(categoryLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}
+    </select>
+    <span className="shop-search-chevron" aria-hidden="true">⌄</span>
+   </span>
    <span className="shop-search-divider" aria-hidden="true"/>
    <span className="shop-search-icon" aria-hidden="true">⌕</span>
    <label className="sr-only" htmlFor="shop-search-input">Buscar produto ou palavra-chave</label>
