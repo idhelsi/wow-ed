@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { DEFAULT_FAQS } from '../src/lib/faq-defaults';
 const prisma = new PrismaClient();
 const categories=[['gold','Gold'],['montarias','Montarias'],['pvp','Rush PvP'],['keystone','Keystone'],['sets','Sets']] as const;
 const products=[
@@ -18,6 +19,7 @@ async function main(){
   const category=await prisma.category.findUniqueOrThrow({where:{slug:cat}});
   await prisma.product.upsert({where:{slug},update:{name,description,categoryId:category.id,icon,delivery,featured:index<5},create:{slug,name,description,categoryId:category.id,priceCents,oldPriceCents,stock,icon,badge,delivery,status:'ACTIVE',featured:index<5}});
  }
+ for(const faq of DEFAULT_FAQS) await prisma.faq.upsert({where:{slug:faq.slug},update:{},create:faq});
  if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD_HASH) await prisma.adminUser.upsert({where:{email:process.env.ADMIN_EMAIL},update:{passwordHash:process.env.ADMIN_PASSWORD_HASH},create:{name:'Administrador wow-ed',email:process.env.ADMIN_EMAIL,passwordHash:process.env.ADMIN_PASSWORD_HASH}});
 }
 main().finally(()=>prisma.$disconnect());
