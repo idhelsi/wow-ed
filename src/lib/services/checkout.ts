@@ -3,6 +3,8 @@ import {prisma,hasDatabase} from '../db';
 import {createCharge,paymentProviderConfigured,safePaymentPayload,type Charge} from '../payments';
 import {cancelPendingOrder,expireStalePendingOrders} from '../orders';
 import {createAddress} from './addresses';
+import {getPixDiscountPercent} from './store-config';
+import {normalizePixDiscountPercent,pixDiscountCents} from '../pix-discount';
 import {products as fallback} from '@/data/products';
 import type {CheckoutInput} from '../validation';
 import type {Prisma} from '@prisma/client';
@@ -38,6 +40,7 @@ export async function checkout(d:CheckoutInput,user:{id:string;email:string}|nul
   if(process.env.NODE_ENV==='production')throw new CheckoutError(PAYMENT_UNAVAILABLE_MESSAGE,503);
   const items=[];for(const i of d.items){const p=fallback.find(x=>(x.id===i.productId||x.slug===i.slug)&&(!x.status||x.status==='ACTIVE'));
    if(!p)throw new CheckoutError('Produto inválido');items.push({name:p.name,qty:i.qty,price:p.price})}
+  // Sem banco (dev) não há StoreConfig: desconto Pix vale 0 aqui.
   const total=items.reduce((s,i)=>s+i.price*i.qty,0);
   try{const charge=await createCharge(d.provider,{code,email:d.email,total,items});
    return checkoutResponse(charge,code,total)}
@@ -49,17 +52,25 @@ export async function checkout(d:CheckoutInput,user:{id:string;email:string}|nul
   if(!customer){const existing=await tx.customer.findUnique({where:{email:d.email.toLowerCase()}});
    if(existing?.passwordHash)throw new CheckoutError('Faça login para usar este e-mail');
    customer=existing||await tx.customer.create({data:{name:d.name,email:d.email.toLowerCase()}})}
-  const lines=[];let totalCents=0;
+  const lines=[];let subtotalCents=0;
   for(const item of d.items){
    const p=await tx.product.findFirst({where:{OR:[{id:item.productId},...(item.slug?[{slug:item.slug}]:[])],status:'ACTIVE'}});
    if(!p)throw new CheckoutError('Produto indisponível');
    const upd=await tx.product.updateMany({where:{id:p.id,stock:{gte:item.qty}},data:{stock:{decrement:item.qty}}});
    if(!upd.count)throw new CheckoutError(`Estoque insuficiente: ${p.name}`);
    lines.push({productId:p.id,productName:p.name,unitPriceCents:p.priceCents,quantity:item.qty,totalCents:p.priceCents*item.qty});
-   totalCents+=p.priceCents*item.qty;
+   subtotalCents+=p.priceCents*item.qty;
   }
+  // Desconto Pix lido do banco dentro da transação: o percentual que vale
+  // é o do momento da compra, só sobre o subtotal dos produtos e só no Pix.
+  // Snapshot no pedido (discountCents + pixDiscountPercent; 0 no cartão).
+  const method=d.paymentMethod;
+  const configuredPercent=await getPixDiscountPercent(tx);
+  const discountCents=pixDiscountCents(subtotalCents,configuredPercent,method);
+  const pixDiscountPercent=method==='pix'?normalizePixDiscountPercent(configuredPercent):0;
+  const totalCents=subtotalCents-discountCents;
   const a=d.address;
-  return tx.order.create({data:{code,customerId:customer.id,subtotalCents:totalCents,totalCents,
+  return tx.order.create({data:{code,customerId:customer.id,subtotalCents,discountCents,pixDiscountPercent,totalCents,
    customerName:d.name,customerEmail:d.email.toLowerCase(),
    shipRecipient:a?.recipient,shipZip:a?.zip,shipStreet:a?.street,shipNumber:a?.number,
    shipComplement:a?.complement,shipDistrict:a?.district,shipCity:a?.city,shipState:a?.state,
@@ -67,18 +78,24 @@ export async function checkout(d:CheckoutInput,user:{id:string;email:string}|nul
    items:{create:lines}},include:{items:true}});
  });
  if(user&&d.address&&d.saveAddress)await createAddress(user.id,d.address).catch(()=>{});
- const items=order.items.map((i:{productName:string;quantity:number;unitPriceCents:number})=>({name:i.productName,qty:i.quantity,price:i.unitPriceCents/100}));
  const total=order.totalCents/100;
+ // Cobrança tem que bater centavo a centavo com totalCents. Com desconto,
+ // item negativo ou preço proporcional fracionado pode ser recusado pelo
+ // Mercado Pago; o caminho seguro é um item único pelo total já com
+ // desconto (o detalhe dos produtos fica no snapshot do pedido).
+ const items=order.discountCents>0
+  ?[{name:`Pedido ${code} — desconto Pix (-${order.pixDiscountPercent}%)`,qty:1,price:total}]
+  :order.items.map((i:{productName:string;quantity:number;unitPriceCents:number})=>({name:i.productName,qty:i.quantity,price:i.unitPriceCents/100}));
  let charge;
  try{charge=await createCharge(d.provider,{code,email:d.email,total,items})}
  catch{await cancelPendingOrder(order.id).catch(()=>{});
   throw new CheckoutError(PAYMENT_FAILED_MESSAGE,503)}
  await prisma.payment.create({data:{orderId:order.id,
   provider:charge.provider==='mercado_pago'?'MERCADO_PAGO':charge.provider==='inter'?'INTER':'DEMO',
-  method:d.provider==='mercado_pago'?'checkout_pro':'pix',
+  method:d.provider==='inter'?'pix':d.paymentMethod,
   status:charge.provider==='demo'?'DEMO_PENDING':'PENDING',amountCents:order.totalCents,
   externalId:charge.externalId||charge.txid,preferenceId:charge.preferenceId,
-  checkoutUrl:charge.checkoutUrl,pixCopyPaste:charge.pixCopyPaste,rawPayload:safePaymentPayload({provider:charge.provider,status:charge.status,externalId:charge.externalId||charge.txid,preferenceId:charge.preferenceId})}});
+  checkoutUrl:charge.checkoutUrl,pixCopyPaste:charge.pixCopyPaste,rawPayload:safePaymentPayload({provider:charge.provider,status:charge.status,externalId:charge.externalId||charge.txid,preferenceId:charge.preferenceId,paymentMethod:d.provider==='inter'?'pix':d.paymentMethod,amountCents:order.totalCents})}});
  if(user){const cart=await prisma.cart.findUnique({where:{customerId:user.id}});
   if(cart)await prisma.cartItem.deleteMany({where:{cartId:cart.id}})}
  return checkoutResponse(charge,code,total);
