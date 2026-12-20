@@ -101,6 +101,9 @@ model Order {
   status OrderStatus @default(PENDING)
   subtotalCents Int
   discountCents Int @default(0)
+  // Snapshot do desconto Pix na compra: mudar o percentual no admin depois
+  // não altera pedido já feito. 0 quando o pagamento foi no cartão.
+  pixDiscountPercent Int @default(0)
   totalCents Int
   // Snapshot congelado na compra: mudar cadastro/endereço depois não altera pedido.
   customerName String @default("")
@@ -275,4 +278,13 @@ model Review {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([productId,approved,createdAt])
+}
+
+// Configuração da loja em linha única ("default"): percentual de desconto
+// no Pix editável no admin. 0 = desligado. Vale na hora, sem deploy.
+model StoreConfig {
+  id String @id @default("default")
+  pixDiscountPercent Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

@@ -20,6 +20,9 @@ async function main(){
   await prisma.product.upsert({where:{slug},update:{name,description,categoryId:category.id,icon,delivery,featured:index<5},create:{slug,name,description,categoryId:category.id,priceCents,oldPriceCents,stock,icon,badge,delivery,status:'ACTIVE',featured:index<5}});
  }
  for(const faq of DEFAULT_FAQS) await prisma.faq.upsert({where:{slug:faq.slug},update:{},create:faq});
+ // Desconto Pix começa desligado (0); update vazio: rodar o seed de novo
+ // nunca sobrescreve o percentual que o admin configurou.
+ await prisma.storeConfig.upsert({where:{id:'default'},update:{},create:{id:'default',pixDiscountPercent:0}});
  if(process.env.ADMIN_EMAIL&&process.env.ADMIN_PASSWORD_HASH) await prisma.adminUser.upsert({where:{email:process.env.ADMIN_EMAIL},update:{passwordHash:process.env.ADMIN_PASSWORD_HASH},create:{name:'Administrador wow-ed',email:process.env.ADMIN_EMAIL,passwordHash:process.env.ADMIN_PASSWORD_HASH}});
 }
 main().finally(()=>prisma.$disconnect());
