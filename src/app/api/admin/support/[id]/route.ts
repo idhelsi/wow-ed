@@ -1,5 +1,5 @@
 import {NextResponse} from 'next/server';
-import {fail,dbMissing,invalid} from '@/lib/api';
+import {fail,dbMissing,invalid,checkOrigin} from '@/lib/api';
 import {prisma,hasDatabase} from '@/lib/db';
 import {isAdmin,unauthorized} from '@/lib/auth';
 import {supportReplySchema,supportStatusPatchSchema} from '@/lib/validation';
@@ -8,6 +8,7 @@ import {supportReplySchema,supportStatusPatchSchema} from '@/lib/validation';
 // (PATCH). Só com ADMIN_TOKEN. Responder marca a conversa como ANSWERED.
 export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  if(!isAdmin(req))return unauthorized();
+ const o=checkOrigin(req);if(o)return o;
  if(!hasDatabase())return dbMissing();
  const p=supportReplySchema.safeParse(await req.json().catch(()=>null));
  if(!p.success)return invalid('Escreva a resposta.');
@@ -17,18 +18,19 @@ export async function POST(req:Request,{params}:{params:Promise<{id:string}>}){
  const reply=await prisma.supportReply.create({data:{threadId:id,author:'ADMIN',body:p.data.message},
   select:{id:true,author:true,body:true,createdAt:true}});
  await prisma.supportMessage.update({where:{id},data:{status:'ANSWERED'}});
- return NextResponse.json(reply,{status:201});
+ return NextResponse.json({...reply,createdAt:reply.createdAt.toISOString()},{status:201});
 }
 
 export async function PATCH(req:Request,{params}:{params:Promise<{id:string}>}){
  if(!isAdmin(req))return unauthorized();
+ const o=checkOrigin(req);if(o)return o;
  if(!hasDatabase())return dbMissing();
  const p=supportStatusPatchSchema.safeParse(await req.json().catch(()=>null));
  if(!p.success)return invalid('Informe status: OPEN ou ANSWERED');
  const {id}=await params;
  try{
   const row=await prisma.supportMessage.update({where:{id},data:{status:p.data.status},
-   select:{id:true,name:true,contact:true,message:true,status:true,createdAt:true,updatedAt:true}});
+   select:{id:true,message:true,status:true,faqQuestion:true,createdAt:true,updatedAt:true}});
   return NextResponse.json(row);
  }catch{return fail('NOT_FOUND','Conversa não encontrada',404)}
 }
