@@ -24,12 +24,6 @@
 .cart-badge{position:absolute;top:-2px;right:-4px;background:#c9a44c;color:#000;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;font-size:12px;font-weight:bold}
 @media(max-width:767px){.nav-mobile-auth{display:flex;align-items:center;gap:6px}.carousel{margin:16px;padding:12px}.carousel-slide{grid-template-columns:1fr;gap:12px;text-align:center}.carousel-slide img{height:220px}.carousel-btn{position:absolute;top:110px}.carousel-btn:first-child{left:8px}.carousel-btn:nth-of-type(2){right:8px}}
 
-/* botão flutuante de dúvidas pré-compra */
-.support-float{position:fixed;right:18px;bottom:18px;z-index:60;display:inline-flex;align-items:center;gap:8px;background:#7f1d1d;color:#fff;border:1px solid #c9a44c;border-radius:999px;padding:13px 20px;font:inherit;font-weight:bold;box-shadow:0 14px 34px #000a}
-.support-float:hover{background:#991b1b}
-button.support-float{cursor:pointer}
-.support-panel{position:fixed;right:18px;bottom:84px;z-index:60;width:min(400px,calc(100vw - 24px));max-height:min(640px,calc(100vh - 110px));overflow:auto;background:#0b122a;border:1px solid #c9a44c;border-radius:18px;padding:18px;box-shadow:0 22px 50px #000c}
-.support-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
 .support-messages{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow:auto;padding:6px 2px}
 .support-bubble{max-width:86%;border-radius:14px;padding:9px 13px;border:1px solid #b08d3e66}
 .support-bubble p{margin:3px 0 0;white-space:pre-wrap;word-break:break-word}
@@ -40,8 +34,6 @@ button.support-float{cursor:pointer}
 .support-send{display:flex;gap:8px;align-items:flex-start;margin-top:10px}
 .support-send input{margin:0}
 .support-reset{margin-top:10px}
-@media(max-width:767px){.support-panel{right:12px;bottom:76px}}
-@media(max-width:767px){.support-float{right:12px;bottom:12px;padding:12px 16px}}
 
 /* avaliação 5 estrelas */
 .rating-stars{display:inline-flex;align-items:center;gap:6px;margin:2px 0}
@@ -264,3 +256,66 @@ footer{font-family:var(--font-manrope),Manrope,Arial,sans-serif}
 .user-panel-logout{width:100%;margin-top:14px;padding:12px;border-radius:11px;border:1px solid var(--shop-line);background:transparent;color:inherit;font:inherit;font-weight:750;cursor:pointer}
 .user-panel-logout:hover{background:var(--shop-hover)}
 @media(max-width:767px){.shop-actions .chip{display:inline-flex;padding:9px 13px}.user-panel{position:fixed;left:12px;right:12px;top:132px;width:auto}}
+
+/* Perguntas frequentes + conversa discreta salva na conta (2026-12-19).
+   Sem botão flutuante chamativo: o chat só aparece como link pequeno
+   depois das respostas prontas cadastradas no admin. */
+.faq-panel{max-width:920px}
+.faq-intro{opacity:.86;line-height:1.6}
+.faq-tools{margin:22px 0 8px}
+.faq-tools input{margin:0}
+.faq-list{display:grid;gap:12px;margin-top:16px}
+.faq-item{border:1px solid #b08d3e66;border-radius:16px;background:rgba(17,28,63,.72);overflow:hidden}
+.faq-item h2{margin:0;font-family:var(--font-manrope),Manrope,Arial,sans-serif}
+.faq-question{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;font-weight:750;padding:18px 20px;cursor:pointer}
+.faq-question:hover{background:rgba(255,255,255,.05)}
+.faq-answer{padding:0 20px 18px;line-height:1.65;color:#e9e2cf}
+.faq-answer p{margin:0 0 12px;white-space:pre-wrap}
+.support-discreet{background:none;border:0;color:inherit;opacity:.58;cursor:pointer;font:inherit;font-size:13px;padding:2px 0;text-decoration:underline;text-underline-offset:3px}
+.support-discreet:hover,.support-discreet:focus-visible{opacity:.95}
+.faq-still{margin-top:26px;text-align:center;opacity:.82;font-size:14px}
+.support-drawer-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:1000}
+.support-drawer{position:fixed;right:0;top:0;height:100dvh;width:min(440px,100vw);overflow-y:auto;background:#0b1736;color:#f3ead2;border-left:1px solid #b08d3e88;padding:22px;z-index:1001;box-shadow:-18px 0 50px #000c;animation:admin-drawer-in .22s ease-out}
+.support-drawer-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}
+.support-drawer-head h2{margin:0;color:#f5d67b}
+.support-drawer-head p{margin:5px 0 0;opacity:.75;font-size:14px}
+.support-origin{border:1px solid #b08d3e55;background:rgba(255,255,255,.06);border-radius:12px;padding:12px 14px;line-height:1.5}
+.support-origin small{opacity:.75}
+.support-login{display:grid;gap:14px;line-height:1.6}
+.support-list{display:grid;gap:10px}
+.support-list-item{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid #b08d3e55;border-radius:14px;color:inherit;font:inherit;padding:14px 16px;cursor:pointer}
+.support-list-item small{display:block;opacity:.72;margin-top:4px}
+.support-new{justify-self:start;margin-top:6px}
+.support-compose{display:grid;gap:6px}
+.support-back{background:none;border:0;color:inherit;opacity:.78;cursor:pointer;font:inherit;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.support-drawer .support-messages{max-height:52dvh}
+.support-drawer :focus-visible,.faq-panel :focus-visible{outline:3px solid #f5d67b;outline-offset:2px}
+@media(max-width:767px){
+ .faq-panel{margin:20px 12px;padding:22px 16px}
+ .faq-question{padding:16px}
+ .faq-answer{padding:0 16px 16px}
+ .support-drawer{width:100vw;padding:18px 16px}
+}
+
+/* Carrinho/checkout respirando no desktop xl (monitor do Douglas):
+   container mais largo, itens com espaço e pagamento sem esmagar. */
+.checkout-item .cart-qty input{width:88px;margin:0;padding:9px 10px;text-align:center;font-variant-numeric:tabular-nums}
+@media(min-width:1280px){
+ .checkout-shell{max-width:1480px;padding:40px 48px 64px}
+ .checkout-grid{grid-template-columns:minmax(0,1.9fr) minmax(360px,.85fr);gap:36px}
+ .checkout-card{padding:28px}
+ .checkout-item{grid-template-columns:128px minmax(0,1fr) auto;gap:22px;padding:22px 0}
+ .checkout-item-thumb{width:128px;height:96px}
+ .checkout-item-info{gap:9px;font-size:17px}
+ .checkout-item-side strong{font-size:21px}
+ .panel.cart-panel{max-width:1180px;padding:36px 40px}
+ .cart-line{gap:22px;padding:20px 0}
+ .cart-thumb{flex-basis:104px;width:104px;height:104px}
+ .cart-item-name{font-size:18px}
+ .cart-panel .cart-qty input{width:92px}
+ .cart-subtotal{font-size:20px}
+}
+@media(min-width:1536px){
+ .checkout-shell{max-width:1560px}
+ .panel.cart-panel{max-width:1280px}
+}
