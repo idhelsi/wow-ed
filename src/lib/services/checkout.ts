@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 
 export class CheckoutError extends Error{constructor(message:string,public status=400){super(message)}}
 
-const PAYMENT_UNAVAILABLE_MESSAGE='O pagamento online ainda não está liberado. Fale com a gente no chat de dúvidas para finalizar sua compra.';
+const PAYMENT_UNAVAILABLE_MESSAGE='O pagamento online ainda não está liberado. Veja as perguntas frequentes e, se ainda precisar, fale com a loja pela conversa salva na sua conta.';
 const PAYMENT_FAILED_MESSAGE='Não foi possível iniciar o pagamento agora. Tente de novo em instantes.';
 
 // Barreira antes de qualquer escrita: sem pagamento real configurado em
