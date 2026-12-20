@@ -14,36 +14,35 @@ test('carrossel controlado no admin via featured',()=>{
  assert.match(read('src/app/admin/page.tsx'),/Destaque carrossel/);
  assert.match(read('src/app/page.tsx'),/filter\(p=>p\.featured\)/);
  assert.match(read('src/app/page.tsx'),/all\.slice\(0,5\)/)});
-test('chat direto de dúvidas: conversa, token, polling, admin responde, sem WhatsApp',()=>{
- assert.match(read('prisma/schema.prisma'),/model SupportMessage/);
- assert.match(read('prisma/schema.prisma'),/model SupportReply/);
- assert.match(read('prisma/schema.prisma'),/enum SupportAuthor/);
- assert.match(read('prisma/schema.prisma'),/tokenHash String\? @unique/);
- assert.ok(fs.existsSync('prisma/migrations/20261219030000_support_messages/migration.sql'));
- assert.ok(fs.existsSync('prisma/migrations/20261219040000_support_chat/migration.sql'));
+test('suporte: FAQ no admin, conversa discreta salva na conta, sem formulário de contato',()=>{
+ assert.match(read('prisma/schema.prisma'),/model Faq/);
+ assert.match(read('prisma/schema.prisma'),/customerId String\?/);
+ assert.match(read('prisma/schema.prisma'),/faqQuestion String\?/);
+ assert.ok(fs.existsSync('prisma/migrations/20261219060000_faq_support_account/migration.sql'));
  const pub=read('src/app/api/support/route.ts');
- assert.match(pub,/supportSchema\.safeParse/);assert.match(pub,/rateLimit\(clientKey\(req,'support'\),5/);
- assert.match(pub,/checkOrigin/);assert.match(pub,/tokenHash\(token\)/);
+ assert.match(pub,/currentUser\(\)/);assert.match(pub,/customerId:user\.id/);
+ assert.match(pub,/faqQuestion:faq\?\.question/);assert.match(pub,/checkOrigin/);
+ assert.doesNotMatch(pub,/name:parsed|contact:parsed|tokenHash\(token\)/);
  const thread=read('src/app/api/support/[id]/route.ts');
- assert.match(thread,/x-support-token/);assert.match(thread,/supportReplySchema/);
- assert.match(read('src/lib/validation.ts'),/supportReplySchema=z\.object/);
- assert.match(read('src/app/api/admin/support/route.ts'),/isAdmin\(req\)/);
- assert.match(read('src/app/api/admin/support/route.ts'),/replies:/);
- const adminId=read('src/app/api/admin/support/[id]/route.ts');
- assert.match(adminId,/supportStatusPatchSchema/);assert.match(adminId,/author:'ADMIN'/);
- assert.match(read('src/app/admin/page.tsx'),/Dúvidas pré-compra/);
- assert.match(read('src/app/admin/page.tsx'),/Responder no chat/);
- assert.ok(fs.existsSync('src/app/duvidas/page.tsx'));
- assert.match(read('src/app/duvidas/page.tsx'),/SupportChat/);
+ assert.match(thread,/where:\{id,customerId\}/);assert.match(thread,/author:'CUSTOMER'/);
+ assert.doesNotMatch(thread,/x-support-token/);
+ assert.match(read('src/app/api/faq/route.ts'),/where:\{active:true\}/);
+ assert.match(read('src/app/api/admin/faq/route.ts'),/isAdmin\(req\)/);
+ assert.match(read('src/app/admin/page.tsx'),/Perguntas frequentes/);
+ assert.match(read('src/app/admin/page.tsx'),/Nova pergunta/);
+ assert.match(read('src/app/admin/page.tsx'),/Veio da pergunta frequente/);
+ assert.match(read('src/app/duvidas/page.tsx'),/SupportFaq/);
+ const faq=read('src/components/support-faq.tsx');
+ assert.match(faq,/Ainda ficou alguma dúvida\?/);assert.match(faq,/aria-expanded/);
  const chat=read('src/components/support-chat.tsx');
- assert.match(chat,/localStorage/);assert.match(chat,/setInterval\(\(\)=>load\(saved\),5000\)/);
- assert.match(chat,/x-support-token/);
- assert.match(read('src/components/support-float.tsx'),/SupportChat/);
- assert.match(read('src/app/layout.tsx'),/SupportFloat/);
+ assert.match(chat,/support-drawer/);assert.match(chat,/Entrar ou criar conta/);
+ assert.doesNotMatch(chat,/Seu nome|Contato \(e-mail ou telefone\)|localStorage/);
+ assert.doesNotMatch(read('src/app/layout.tsx'),/SupportFloat/);
+ assert.ok(!fs.existsSync('src/components/support-float.tsx'));
  assert.match(read('src/components/header.tsx'),/href="\/duvidas"/);
- for(const f of ['src/components/support-float.tsx','src/components/support-chat.tsx','src/app/duvidas/page.tsx','.env.example']){
-  assert.doesNotMatch(read(f),/wa\.me|NEXT_PUBLIC_SUPPORT_WHATSAPP/)}});
-
+ for(const f of ['src/components/support-chat.tsx','src/components/support-faq.tsx','src/app/duvidas/page.tsx','.env.example']){
+  assert.doesNotMatch(read(f),/wa\.me|NEXT_PUBLIC_SUPPORT_WHATSAPP/)}
+});
 test('avaliação 5 estrelas: modelo, API, cards, produto e moderação admin',()=>{
  assert.match(read('prisma/schema.prisma'),/model Review/);
  assert.match(read('prisma/schema.prisma'),/approved Boolean @default\(true\)/);

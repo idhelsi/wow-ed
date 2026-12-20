@@ -8,7 +8,7 @@ test('produção sem pagamento configurado: barreira 503 antes de pedido/estoque
  assert.doesNotMatch(config,/ALLOW_DEMO_PAYMENTS/);
  assert.match(config,/paymentProviderConfigured/);
  const svc=read('src/lib/services/checkout.ts');
- assert.match(svc,/chat de dúvidas/);
+ assert.match(svc,/perguntas frequentes/);
  assert.match(svc,/CheckoutError\(PAYMENT_UNAVAILABLE_MESSAGE,503\)/);
  const assertAt=svc.indexOf('assertPaymentAvailable(d.provider)');
  assert.ok(assertAt>0&&assertAt<svc.indexOf('expireStalePendingOrders()'),'barreira antes de expirar/criar');
