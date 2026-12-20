@@ -128,8 +128,8 @@ export default function Page(){
    <section className="checkout-card"><h2>Entrega digital</h2>
     <p className="checkout-note">A entrega é combinada no jogo, no servidor escolhido, sem compartilhar sua senha.</p></section></div>
    <div className="checkout-payment-col">{paymentCard(<>
-    <p className="checkout-note">O pagamento online ainda não está liberado. Fale com a gente no chat de dúvidas para finalizar sua compra — nenhum dado de pagamento é pedido aqui.</p>
-    <Link className="btn checkout-main-action" href="/duvidas">Falar no chat de dúvidas</Link>
+    <p className="checkout-note">O pagamento online ainda não está liberado. Veja as perguntas frequentes e, se ainda precisar, fale com a loja pela conversa salva na sua conta — nenhum dado de pagamento é pedido aqui.</p>
+    <Link className="btn checkout-main-action" href="/duvidas">Ver perguntas frequentes</Link>
    </>)}</div></div>);
  }
 
