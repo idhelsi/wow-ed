@@ -2,12 +2,15 @@
 import Link from 'next/link';
 import {useEffect,useState} from 'react';
 import {useStore} from '@/lib/store';
-import {money} from '@/data/products';
+import {categoryLabels,money} from '@/data/products';
 import {checkoutSchema} from '@/lib/validation';
 
 type Availability={mercado_pago:boolean;inter:boolean;onlinePaymentAvailable:boolean};
 type Provider='mercado_pago'|'inter';
 
+// Meu Carrinho em duas colunas (adaptação da referência aprovada):
+// itens/resumo à esquerda, formas de pagamento reais à direita.
+// Sem pagamento liberado, nenhum dado pessoal é pedido.
 export default function Page(){
  const s=useStore();
  const [msg,setMsg]=useState('');
@@ -16,8 +19,6 @@ export default function Page(){
  const [availability,setAvailability]=useState<Availability|null>(null);
  const [provider,setProvider]=useState<Provider>('mercado_pago');
 
- // Disponibilidade pública (só booleanos): se o pagamento online não está
- // liberado, a tela avisa antes de pedir qualquer dado pessoal.
  useEffect(()=>{
   let alive=true;
   fetch('/api/checkout/availability',{cache:'no-store'})
@@ -57,37 +58,103 @@ export default function Page(){
   }finally{setSending(false)}
  }
 
+ const itemsCard=<section className="checkout-card" aria-label="Itens do carrinho">
+  <div className="checkout-card-head"><h2>Produto</h2>
+   {s.items.length>0&&<button type="button" className="checkout-clear" onClick={()=>s.clear()}>Limpar Carrinho</button>}
+  </div>
+  {!s.items.length&&<p>Seu carrinho está vazio. <Link href="/#catalogo">Ver o catálogo</Link></p>}
+  {s.items.map(i=><article className="checkout-item" key={i.product.id}>
+   <Link className="checkout-item-thumb" href={`/produto/${i.product.slug}`} aria-label={`Ver ${i.product.name}`}>
+    {i.product.imageUrl?<img src={i.product.imageUrl} alt=""/>:<span aria-hidden="true">{i.product.icon||'◆'}</span>}
+   </Link>
+   <div className="checkout-item-info">
+    <Link href={`/produto/${i.product.slug}`}>{i.product.name}</Link>
+    <span className="checkout-item-meta">{categoryLabels[i.product.category]} · {i.product.delivery}</span>
+    <label className="cart-qty">Quantidade
+     <input type="number" min="1" max={i.product.stock||99} value={i.qty}
+      onChange={e=>s.setQty(i.product.id,Number(e.target.value))}/>
+    </label>
+   </div>
+   <div className="checkout-item-side">
+    {i.product.oldPrice&&i.product.oldPrice>i.product.price&&<s>{money(i.product.oldPrice*i.qty)}</s>}
+    <strong>{money(i.product.price*i.qty)}</strong>
+    <button type="button" className="cart-remove" onClick={()=>s.remove(i.product.id)}>Remover</button>
+   </div>
+  </article>)}
+  <div className="checkout-summary" aria-label="Resumo de valores">
+   <div className="line"><span>Subtotal</span><span>{money(s.total)}</span></div>
+   <div className="line checkout-summary-total"><span>Total</span><span>{money(s.total)}</span></div>
+  </div>
+ </section>;
+
+ const paymentCard=(action:React.ReactNode)=><section className="checkout-card" aria-label="Formas de pagamento">
+  <h2>Formas de Pagamento</h2>
+  <div className="payment-methods" role="radiogroup" aria-label="Forma de pagamento">
+   <label className={`payment-method${provider==='mercado_pago'?' selected':''}${availability&&!availability.mercado_pago?' disabled':''}`}>
+    <input type="radio" name="provider" value="mercado_pago" checked={provider==='mercado_pago'}
+     disabled={!availability?.mercado_pago} onChange={()=>setProvider('mercado_pago')}/>
+    <span className="payment-method-body">
+     <span className="payment-method-title">Mercado Pago — Pix ou cartão
+      <span className={`payment-badge${availability?.mercado_pago?' available':''}`}>{availability?.mercado_pago?'Disponível':'Em breve'}</span></span>
+     <p>Pague com Pix ou cartão pelo Mercado Pago quando o pagamento online estiver liberado.</p>
+    </span>
+   </label>
+   <label className={`payment-method${provider==='inter'?' selected':''}${availability&&!availability.inter?' disabled':''}`}>
+    <input type="radio" name="provider" value="inter" checked={provider==='inter'}
+     disabled={!availability?.inter} onChange={()=>setProvider('inter')}/>
+    <span className="payment-method-body">
+     <span className="payment-method-title">Inter — Pix PJ
+      <span className={`payment-badge${availability?.inter?' available':''}`}>{availability?.inter?'Disponível':'Em breve'}</span></span>
+     <p>Pix pela conta PJ do Inter quando essa integração estiver liberada.</p>
+    </span>
+   </label>
+  </div>
+  {action}
+ </section>;
+
+ const shell=(content:React.ReactNode)=><section className="checkout-shell">
+  <div className="checkout-top"><h1>Meu Carrinho</h1>
+   <Link className="checkout-continue" href="/#catalogo">Continuar Comprando</Link></div>
+  {content}
+  {msg&&<p className="notice" role="status">{msg}<br/>{pix}</p>}
+ </section>;
+
  if(!availability){
-  return <section className="panel"><h1>Checkout</h1><p>Verificando as formas de pagamento…</p></section>;
+  return shell(<div className="checkout-grid"><div>{itemsCard}</div>
+   <div className="checkout-payment-col">{paymentCard(<p className="checkout-note">Verificando as formas de pagamento…</p>)}</div></div>);
  }
  if(!availability.onlinePaymentAvailable){
-  return <section className="panel">
-   <h1>Checkout</h1>
-   <p>Total {money(s.total)}</p>
-   <p className="notice">O pagamento online ainda não está liberado. Fale com a gente no chat de dúvidas para finalizar sua compra — nenhum dado de pagamento é pedido aqui.</p>
-   <p><Link className="btn" href="/duvidas">Falar no chat de dúvidas</Link></p>
-  </section>;
+  return shell(<div className="checkout-grid"><div>{itemsCard}
+   <section className="checkout-card"><h2>Entrega digital</h2>
+    <p className="checkout-note">A entrega é combinada no jogo, no servidor escolhido, sem compartilhar sua senha.</p></section></div>
+   <div className="checkout-payment-col">{paymentCard(<>
+    <p className="checkout-note">O pagamento online ainda não está liberado. Fale com a gente no chat de dúvidas para finalizar sua compra — nenhum dado de pagamento é pedido aqui.</p>
+    <Link className="btn checkout-main-action" href="/duvidas">Falar no chat de dúvidas</Link>
+   </>)}</div></div>);
  }
 
- return <section className="panel"><h1>Checkout</h1><p>Total {money(s.total)} · Mercado Pago Pix/cartão ou Inter Pix PJ.</p>
- <form onSubmit={submit}>
-  <label>Pagamento<select name="provider" value={provider} onChange={e=>setProvider(e.target.value as Provider)}>
-   <option value="mercado_pago" disabled={!availability.mercado_pago}>Mercado Pago — Pix ou cartão</option>
-   <option value="inter" disabled={!availability.inter}>Inter Pix PJ</option>
-  </select></label>
-  <label>Nome<input name="name" required/></label>
-  <label>E-mail<input name="email" type="email" required/></label>
-  <label>Personagem<input name="character" required/></label>
-  <label>Servidor<input name="server" required/></label>
-  <label>Facção<select name="faction"><option>Aliança Sombria</option><option>Horda Arcana</option><option>Neutro</option></select></label>
-  <label>Observações<textarea name="notes"/></label>
-  <fieldset><legend>Endereço (opcional, entrega digital)</legend>
-   <label>Destinatário<input name="recipient"/></label><label>CEP<input name="zip" placeholder="69300-000"/></label>
-   <label>Rua<input name="street"/></label><label>Número<input name="number"/></label>
-   <label>Complemento<input name="complement"/></label><label>Bairro<input name="district"/></label>
-   <label>Cidade<input name="city"/></label><label>UF<input name="state" maxLength={2}/></label>
-   <label><input type="checkbox" name="saveAddress" style={{width:'auto'}}/> Salvar endereço na minha conta</label>
-  </fieldset>
-  <button className="btn" disabled={!s.items.length||sending||!availability[provider]}>{sending?'Enviando...':'Finalizar pedido'}</button>
- </form>{msg&&<p className="notice">{msg}<br/>{pix}</p>}</section>;
+ return shell(<form onSubmit={submit}><div className="checkout-grid">
+  <div>{itemsCard}
+   <section className="checkout-card checkout-form-fields"><h2>Dados para a entrega no jogo</h2>
+    <label>Nome<input name="name" required/></label>
+    <label>E-mail<input name="email" type="email" required/></label>
+    <label>Personagem<input name="character" required/></label>
+    <label>Servidor<input name="server" required/></label>
+    <label>Facção<select name="faction"><option>Aliança Sombria</option><option>Horda Arcana</option><option>Neutro</option></select></label>
+    <label>Observações<textarea name="notes"/></label>
+    <fieldset><legend>Endereço (opcional, entrega digital)</legend>
+     <label>Destinatário<input name="recipient"/></label><label>CEP<input name="zip" placeholder="69300-000"/></label>
+     <label>Rua<input name="street"/></label><label>Número<input name="number"/></label>
+     <label>Complemento<input name="complement"/></label><label>Bairro<input name="district"/></label>
+     <label>Cidade<input name="city"/></label><label>UF<input name="state" maxLength={2}/></label>
+     <label><input type="checkbox" name="saveAddress" style={{width:'auto'}}/> Salvar endereço na minha conta</label>
+    </fieldset>
+   </section>
+  </div>
+  <div className="checkout-payment-col">{paymentCard(
+   <button className="btn checkout-main-action" disabled={!s.items.length||sending||!availability[provider]}>
+    {sending?'Enviando...':`Finalizar pedido · ${money(s.total)}`}
+   </button>)}
+  </div>
+ </div></form>);
 }
