@@ -47,6 +47,29 @@ test('sem promessas de pagamento/recurso que não existe',()=>{
  }
 });
 
+test('só uma busca: a do header, sem campo duplicado no catálogo',()=>{
+ const home=read('src/app/page.tsx');
+ const header=read('src/components/header.tsx');
+ assert.match(header,/id="shop-search-input"/);
+ assert.doesNotMatch(home,/Buscar produto\.\.\./);
+ assert.doesNotMatch(home,/<input name="q"/);
+ assert.match(home,/<h2>Catálogo<\/h2>/);
+ assert.match(home,/Resultados para/);
+ assert.match(home,/Limpar busca/);
+ assert.match(home,/categoryLabels/);
+});
+
+test('select do header sem hover de caixinha, foco sutil na barra',()=>{
+ const css=read('src/app/globals.css');
+ const header=read('src/components/header.tsx');
+ assert.match(header,/shop-search-select-wrap/);
+ assert.match(header,/shop-search-chevron/);
+ assert.match(css,/\.shop-search select\{[^}]*appearance:none/);
+ assert.match(css,/\.shop-search select:hover,\.shop-search select:focus,\.shop-search select:active\{background:transparent;border:0;box-shadow:none;outline:none\}/);
+ assert.match(css,/\.shop-search:focus-within\{box-shadow:/);
+ assert.match(css,/\.shop-header \.shop-search select:focus-visible[^{]*\{outline:none/);
+});
+
 test('painel do usuário no avatar só com itens reais',()=>{
  const a=read('src/components/auth-dialog.tsx');
  assert.match(a,/Olá, \{user\.name\.split\(' '\)\[0\]\}!/);
