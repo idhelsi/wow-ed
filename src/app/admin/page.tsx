@@ -7,8 +7,8 @@ type SupportThread={id:string;name:string;contact:string;customer?:{id:string;na
 type Faq={id:string;slug:string;question:string;answer:string;sortOrder:number;active:boolean;createdAt:string;updatedAt:string};
 type FaqForm={question:string;answer:string;sortOrder:string;active:boolean};
 type OrderItem={quantity?:number;productName?:string};
-type Order={id?:string;code?:string;status?:string;totalCents?:number;customerName?:string;customerEmail?:string;characterName?:string;createdAt?:string;customer?:{name?:string;email?:string}|null;items?:OrderItem[]};
-type Tab='produtos'|'pedidos'|'avaliacoes'|'perguntas'|'duvidas';
+type Order={id?:string;code?:string;status?:string;subtotalCents?:number;discountCents?:number;pixDiscountPercent?:number;totalCents?:number;customerName?:string;customerEmail?:string;characterName?:string;createdAt?:string;customer?:{name?:string;email?:string}|null;items?:OrderItem[]};
+type Tab='produtos'|'pedidos'|'avaliacoes'|'perguntas'|'duvidas'|'pagamento';
 const PAGE_SIZE=10;
 const TOKEN_KEY='wow-admin-token';
 const HAS_SUPPORT=true;
@@ -41,6 +41,7 @@ export default function Page(){
  const [tab,setTab]=useState<Tab>('produtos');
  const [products,setProducts]=useState<Product[]>([]);const [orders,setOrders]=useState<Order[]>([]);const [reviews,setReviews]=useState<Review[]>([]);
  const [support,setSupport]=useState<SupportThread[]>([]);const [replyDraft,setReplyDraft]=useState<Record<string,string>>({});
+ const [pixDiscount,setPixDiscount]=useState('0');const [pixMsg,setPixMsg]=useState('');const [savingPix,setSavingPix]=useState(false);
  const [faqs,setFaqs]=useState<Faq[]>([]);const [faqForm,setFaqForm]=useState<FaqForm>(emptyFaq);const [editingFaq,setEditingFaq]=useState('');const [faqDrawerOpen,setFaqDrawerOpen]=useState(false);const [faqSearch,setFaqSearch]=useState('');
  const [form,setForm]=useState<Form>(empty);const [editing,setEditing]=useState('');const [drawerOpen,setDrawerOpen]=useState(false);
  const [msg,setMsg]=useState('');const [formMsg,setFormMsg]=useState('');
@@ -56,16 +57,18 @@ export default function Page(){
    const d=await r.json().catch(()=>({}));
    if(!r.ok){setActive(false);setMsg(d.message||'Chave inválida. Confira e tente de novo.');return}
    setProducts(Array.isArray(d)?d:[]);setActive(true);sessionStorage.setItem(TOKEN_KEY,tok);
-   const [o,rv,s,fq]=await Promise.all([
+   const [o,rv,s,fq,sc]=await Promise.all([
     fetch('/api/admin/orders',{headers:headers(tok)}),
     fetch('/api/admin/reviews',{headers:headers(tok)}),
     HAS_SUPPORT?fetch('/api/admin/support',{headers:headers(tok)}):Promise.resolve(null),
     fetch('/api/admin/faq',{headers:headers(tok)}),
+    fetch('/api/admin/store-config',{headers:headers(tok)}),
    ]);
    if(o.ok)setOrders(await o.json());
    if(rv.ok)setReviews(await rv.json());
    if(s&&s.ok)setSupport(await s.json());
    if(fq.ok)setFaqs(await fq.json());
+   if(sc.ok){const cfg=await sc.json().catch(()=>null);if(cfg&&typeof cfg.pixDiscountPercent==='number')setPixDiscount(String(cfg.pixDiscountPercent))}
   }catch{setActive(false);setMsg('Não consegui validar a chave agora. Tente de novo.')}
   finally{setChecking(false)}
  }
@@ -83,7 +86,7 @@ export default function Page(){
  function openNew(){setEditing('');setForm(empty);setFormMsg('');setDrawerOpen(true)}
  function openEdit(p:Product){setEditing(p.id);setFormMsg('');setForm({name:p.name,slug:p.slug,description:p.description,categorySlug:p.category,categoryName:p.categoryName||p.category,price:String(p.price),oldPrice:p.oldPrice?String(p.oldPrice):'',stock:String(p.stock),imageUrl:p.imageUrl||'',icon:p.icon,badge:p.badge||'',delivery:p.delivery,status:p.status||'ACTIVE',featured:!!p.featured});setDrawerOpen(true)}
  function closeDrawer(){setDrawerOpen(false);setEditing('');setForm(empty);setFormMsg('')}
- function logout(){sessionStorage.removeItem(TOKEN_KEY);setToken('');setActive(false);setProducts([]);setOrders([]);setReviews([]);setSupport([]);setFaqs([]);closeDrawer();closeFaqDrawer();setMsg('Admin desativado nesta aba.')}
+ function logout(){sessionStorage.removeItem(TOKEN_KEY);setToken('');setActive(false);setProducts([]);setOrders([]);setReviews([]);setSupport([]);setFaqs([]);setPixDiscount('0');setPixMsg('');closeDrawer();closeFaqDrawer();setMsg('Admin desativado nesta aba.')}
  async function onImage(file?:File){if(!file)return;if(!file.type.startsWith('image/')){setFormMsg('Escolha um arquivo de imagem.');return}
   const bmp=await createImageBitmap(file);const scale=Math.min(1,900/bmp.width);const c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d')!.drawImage(bmp,0,0,c.width,c.height);set('imageUrl',c.toDataURL('image/jpeg',0.82));setFormMsg('Imagem pronta. Salve o produto para gravar.')}
  async function submit(e:React.FormEvent){e.preventDefault();
@@ -108,6 +111,17 @@ export default function Page(){
   if(r.ok){setMsg(editingFaq?'✅ Pergunta atualizada.':'✅ Pergunta cadastrada.');closeFaqDrawer();load()}
   else setFormMsg(d.message||'Erro ao salvar a pergunta. Confira os campos.')}
  async function toggleFaq(f:Faq){const r=await fetch(`/api/admin/faq/${f.id}`,{method:'PATCH',headers:headers(),body:JSON.stringify({active:!f.active})});if(r.ok){setFaqs(fs=>fs.map(x=>x.id===f.id?{...x,active:!f.active}:x));setMsg(!f.active?'✅ Pergunta ativada na loja.':'Pergunta desativada.')}else setMsg('Erro ao atualizar a pergunta.')}
+ async function savePixDiscount(e:React.FormEvent){e.preventDefault();
+  const value=Number(pixDiscount);
+  if(!Number.isInteger(value)||value<0||value>50){setPixMsg('Informe um número inteiro de 0 a 50. 0 desliga o desconto.');return}
+  setSavingPix(true);
+  try{
+   const r=await fetch('/api/admin/store-config',{method:'PUT',headers:headers(),body:JSON.stringify({pixDiscountPercent:value})});
+   const d=await r.json().catch(()=>({}));
+   if(r.ok){setPixDiscount(String(d.pixDiscountPercent));setPixMsg(value>0?`✅ Desconto Pix de ${value}% salvo. Já vale na loja inteira.`:'✅ Desconto Pix desligado (0%). Preço cheio no Pix e no cartão.')}
+   else setPixMsg(d.message||'Erro ao salvar o desconto Pix. Tente de novo.');
+  }catch{setPixMsg('Erro de conexão ao salvar o desconto Pix. Tente de novo.')}
+  finally{setSavingPix(false)}}
  async function delFaq(f:Faq){if(!confirm(`Excluir a pergunta “${f.question}”? As conversas que vieram dela continuam salvas.`))return;const r=await fetch(`/api/admin/faq/${f.id}`,{method:'DELETE',headers:headers()});if(r.ok){setFaqs(fs=>fs.filter(x=>x.id!==f.id));setMsg('Pergunta excluída.')}else setMsg('Erro ao excluir a pergunta.')}
 
  const filtered=useMemo(()=>{const q=search.trim().toLowerCase();return products.filter(p=>
@@ -145,6 +159,7 @@ export default function Page(){
     <button type="button" className={`chip${tab==='avaliacoes'?' active':''}`} aria-pressed={tab==='avaliacoes'} onClick={()=>setTab('avaliacoes')}>Avaliações ({reviews.length})</button>
     <button type="button" className={`chip${tab==='perguntas'?' active':''}`} aria-pressed={tab==='perguntas'} onClick={()=>setTab('perguntas')}>Perguntas frequentes ({faqs.length})</button>
     {HAS_SUPPORT&&<button type="button" className={`chip${tab==='duvidas'?' active':''}`} aria-pressed={tab==='duvidas'} onClick={()=>setTab('duvidas')}>Conversas ({openSupport} abertas)</button>}
+    <button type="button" className={`chip${tab==='pagamento'?' active':''}`} aria-pressed={tab==='pagamento'} onClick={()=>setTab('pagamento')}>💳 Pagamento</button>
    </nav>
 
    {tab==='produtos'&&<div>
@@ -181,7 +196,7 @@ export default function Page(){
        <td><b>{o.code||o.id||'—'}</b></td>
        <td>{o.customerName||o.customer?.name||o.characterName||'—'}{(o.customerEmail||o.customer?.email)&&<><br/><small>{o.customerEmail||o.customer?.email}</small></>}</td>
        <td>{(o.items||[]).map(it=>`${it.quantity||1}x ${it.productName||'item'}`).join(', ')||'—'}</td>
-       <td>{typeof o.totalCents==='number'?money(o.totalCents/100):'—'}</td>
+       <td>{typeof o.totalCents==='number'?money(o.totalCents/100):'—'}{(o.discountCents??0)>0&&<><br/><small className="pix-discount-note">Desconto Pix{(o.pixDiscountPercent??0)>0?` (-${o.pixDiscountPercent}%)`:''}: -{money((o.discountCents??0)/100)}</small></>}</td>
        <td><span className="status-badge">{o.status||'—'}</span></td>
        <td>{o.createdAt?new Date(o.createdAt).toLocaleString('pt-BR'):'—'}</td>
        <td><details className="order-details"><summary>Ver</summary><pre>{JSON.stringify(o,null,2)}</pre></details></td>
@@ -227,6 +242,18 @@ export default function Page(){
     {supportView.items.length===0&&<p>Nenhuma conversa recebida ainda.</p>}
     {supportView.items.map(s=><div className="support-thread" key={s.id} style={{borderBottom:'1px solid #ffffff22',padding:'14px 0'}}><p><b>{s.name}</b> · {s.contact}{s.legacyVisitor?' · conversa antiga de visitante':' · conta do cliente'} · <small>{new Date(s.createdAt).toLocaleString('pt-BR')} · {s.status==='OPEN'?'🟡 Aberta':'✅ Respondida'}</small></p>{s.faqQuestion&&<p className="support-origin">Veio da pergunta frequente: <b>{s.faqQuestion}</b></p>}<div className="support-messages">{[{id:'first',author:'VISITOR',body:s.message,createdAt:s.createdAt},...(s.replies||[])].map(b=><div key={b.id} className={`support-bubble ${b.author==='ADMIN'?'admin':'visitor'}`}><small>{b.author==='ADMIN'?'wow-ed':s.name} · {new Date(b.createdAt).toLocaleString('pt-BR')}</small><p>{b.body}</p></div>)}</div><form className="support-send" onSubmit={e=>{e.preventDefault();replySupport(s.id)}}><input maxLength={2000} placeholder="Responder na conversa..." value={replyDraft[s.id]||''} onChange={e=>setReplyDraft(dd=>({...dd,[s.id]:e.target.value}))} aria-label={`Responder ${s.name}`}/><button className="btn">Responder</button><button type="button" className="chip" onClick={()=>toggleSupport(s.id,s.status)}>{s.status==='OPEN'?'Marcar respondida':'Reabrir'}</button></form></div>)}
     <Pager page={supportView.safe} total={support.length} onPage={setSupportPage} label="dúvidas"/>
+   </div>}
+
+   {tab==='pagamento'&&<div className="admin-pix-config">
+    <h2>💳 Pagamento</h2>
+    <form onSubmit={savePixDiscount}>
+     <label>Desconto no Pix (%)
+      <input type="number" min="0" max="50" step="1" inputMode="numeric" required value={pixDiscount} onChange={e=>setPixDiscount(e.target.value)}/>
+     </label>
+     <p className="admin-pix-help">0 desliga o desconto. Exemplo: com 5%, um produto de R$ 100,00 sai por R$ 95,00 no Pix e continua R$ 100,00 no cartão. Vale na hora, para a loja toda, assim que você salvar — sem precisar publicar nada. O máximo é 50%.</p>
+     <button className="btn" disabled={savingPix}>{savingPix?'Salvando…':'Salvar desconto Pix'}</button>
+    </form>
+    {pixMsg&&<p className="notice" role="status">{pixMsg}</p>}
    </div>}
   </>}
 
