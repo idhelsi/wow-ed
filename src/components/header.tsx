@@ -117,7 +117,7 @@ export function Header(){
      <Link href="/pedidos" onClick={closeAll}><span aria-hidden="true">▤</span> Meus pedidos</Link>
      <Link href="/perfil" onClick={closeAll}><span aria-hidden="true">◉</span> Perfil / Entrar</Link>
      <Link href="/carrinho" onClick={closeAll}><span aria-hidden="true">🛒</span> Meu carrinho</Link>
-     <Link href="/duvidas" onClick={closeAll}><span aria-hidden="true">💬</span> Dúvidas / chat</Link>
+     <Link href="/duvidas" onClick={closeAll}><span aria-hidden="true">? </span> Perguntas frequentes</Link>
     </nav>
    </aside>
   </div>}

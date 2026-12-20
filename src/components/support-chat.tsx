@@ -1,109 +1,228 @@
 'use client';
-import {useCallback,useEffect,useRef,useState,useSyncExternalStore} from 'react';
-import {supportSchema,supportReplySchema} from '@/lib/validation';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {supportReplySchema,supportSchema} from '@/lib/validation';
 
-// Chat direto de dúvidas pré-compra, dentro do site (sem WhatsApp).
-// Primeira mensagem pede nome/contato; a conversa fica guardada no
-// localStorage (id + token) e as respostas do admin chegam por polling.
+// Chat discreto de suporte: só abre a partir das perguntas frequentes,
+// exige login e salva a conversa na conta do cliente e no admin.
+// Não pede nome nem método de contato.
+export type SupportOrigin={id:string;question:string}|null;
 type Reply={id:string;author:string;body:string;createdAt:string};
-type Thread={id:string;name:string;contact:string;message:string;status:string;createdAt:string;replies:Reply[]};
-type Saved={id:string;token:string};
-const KEY='wow-support-chat';
+type Thread={
+ id:string;message:string;status:string;faqId:string|null;
+ faqQuestion:string|null;createdAt:string;updatedAt:string;replies:Reply[];
+};
+const PENDING_KEY='wow-support-pending';
 
-const subscribe=(cb:()=>void)=>{window.addEventListener('storage',cb);window.addEventListener('wow-support-chat',cb);
- return ()=>{window.removeEventListener('storage',cb);window.removeEventListener('wow-support-chat',cb)}};
-const snapshot=()=>localStorage.getItem(KEY);
-const serverSnapshot=()=>null;
-function saveChat(s:Saved|null){
- if(s)localStorage.setItem(KEY,JSON.stringify(s));else localStorage.removeItem(KEY);
- window.dispatchEvent(new Event('wow-support-chat'));}
+export function rememberSupportIntent(origin:SupportOrigin,threadId?:string){
+ try{sessionStorage.setItem(PENDING_KEY,JSON.stringify({origin,threadId:threadId||null}))}catch{}
+}
+export function takeSupportIntent():{origin:SupportOrigin;threadId:string|null}|null{
+ try{
+  const raw=sessionStorage.getItem(PENDING_KEY);
+  if(!raw)return null;
+  sessionStorage.removeItem(PENDING_KEY);
+  const parsed=JSON.parse(raw);
+  return {origin:parsed.origin||null,threadId:parsed.threadId||null};
+ }catch{return null}
+}
 
-export function SupportChat({active=true}:{active?:boolean}){
- const raw=useSyncExternalStore(subscribe,snapshot,serverSnapshot);
- const saved:Saved|null=raw?JSON.parse(raw):null;
- const [thread,setThread]=useState<Thread|null>(null);
- const [form,setForm]=useState({name:'',contact:'',message:'',website:''});
+export function SupportChatDrawer({open,origin,initialThreadId,onClose}:{
+ open:boolean;origin:SupportOrigin;initialThreadId?:string|null;onClose:()=>void;
+}){
+ const [auth,setAuth]=useState<'loading'|'in'|'out'>('loading');
+ const [userName,setUserName]=useState('');
+ const [threads,setThreads]=useState<Thread[]>([]);
+ const [selectedId,setSelectedId]=useState<string|null>(null);
+ const [composing,setComposing]=useState(false);
  const [draft,setDraft]=useState('');
- const [msg,setMsg]=useState('');const [sending,setSending]=useState(false);
+ const [msg,setMsg]=useState('');
+ const [sending,setSending]=useState(false);
  const listRef=useRef<HTMLDivElement>(null);
- const set=(k:keyof typeof form,v:string)=>setForm(f=>({...f,[k]:v}));
+ const closeRef=useRef<HTMLButtonElement>(null);
+ const initialAppliedRef=useRef(false);
+ const selected=threads.find(t=>t.id===selectedId)||null;
 
- const load=useCallback(async(s:Saved)=>{
+ const load=useCallback(async()=>{
   try{
-   const r=await fetch(`/api/support/${s.id}`,{headers:{'x-support-token':s.token}});
-   if(r.ok)setThread(await r.json());
-   else if(r.status===404){saveChat(null);setThread(null)}
-  }catch{}
- },[]);
+   const me=await fetch('/api/auth/me',{cache:'no-store'});
+   if(!me.ok){setAuth('out');return}
+   const user=await me.json();
+   setUserName(user.name||'');
+   const r=await fetch('/api/support',{cache:'no-store'});
+   if(r.status===401){setAuth('out');return}
+   if(!r.ok)throw new Error('support');
+   const rows=await r.json();
+   setAuth('in');
+   setThreads(Array.isArray(rows)?rows:[]);
+   setSelectedId(current=>{
+    if(initialThreadId&&!initialAppliedRef.current&&rows.some((t:Thread)=>t.id===initialThreadId)){
+     initialAppliedRef.current=true;
+     return initialThreadId;
+    }
+    if(current&&rows.some((t:Thread)=>t.id===current))return current;
+    return null;
+   });
+  }catch{
+   setMsg('Não consegui carregar suas conversas agora. Tente de novo em instantes.');
+  }
+ },[initialThreadId]);
 
- // Polling das respostas enquanto o chat está aberto/visível.
  useEffect(()=>{
-  if(!saved||!active)return;
-  const first=setTimeout(()=>load(saved),0);
-  const t=setInterval(()=>load(saved),5000);
-  return ()=>{clearTimeout(first);clearInterval(t)};
- },[saved,active,load]);
+  if(!open)return;
+  initialAppliedRef.current=false;
+  const first=setTimeout(()=>{
+   setMsg('');
+   setComposing(Boolean(origin)&&!initialThreadId);
+   if(initialThreadId)setSelectedId(initialThreadId);
+   load();
+  },0);
+  const timer=setInterval(load,5000);
+  return()=>{clearTimeout(first);clearInterval(timer)};
+ },[open,origin,initialThreadId,load]);
 
- useEffect(()=>{const el=listRef.current;if(el)el.scrollTop=el.scrollHeight},[thread?.replies.length,thread?.id]);
+ useEffect(()=>{
+  if(!open)return;
+  closeRef.current?.focus();
+  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')onClose()};
+  document.addEventListener('keydown',onKey);
+  const prev=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  return()=>{document.removeEventListener('keydown',onKey);document.body.style.overflow=prev};
+ },[open,onClose]);
 
- async function start(e:React.FormEvent){e.preventDefault();
-  const parsed=supportSchema.safeParse(form);
-  if(!parsed.success){setMsg('Confira nome, contato e mensagem.');return}
+ useEffect(()=>{
+  const el=listRef.current;
+  if(el)el.scrollTop=el.scrollHeight;
+ },[selected?.id,selected?.replies.length]);
+
+ function askLogin(){
+  rememberSupportIntent(origin,initialThreadId||undefined);
+  window.dispatchEvent(new Event('wow-open-auth'));
+ }
+
+ async function start(e:React.FormEvent){
+  e.preventDefault();
+  const parsed=supportSchema.safeParse({message:draft,faqId:origin?.id});
+  if(!parsed.success){setMsg('Escreva sua dúvida para a loja.');return}
   setSending(true);setMsg('');
   try{
-   const r=await fetch('/api/support',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(parsed.data)});
+   const r=await fetch('/api/support',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(parsed.data),
+   });
    const d=await r.json().catch(()=>({}));
-   if(r.ok&&d.id&&d.token){
-    const s={id:d.id,token:d.token};
-    saveChat(s);
-    setThread({id:d.id,name:parsed.data.name,contact:parsed.data.contact,message:parsed.data.message,status:d.status,createdAt:new Date().toISOString(),replies:[]});
-    setForm({name:'',contact:'',message:'',website:''});
-   }else setMsg(d.message||'Erro ao enviar. Tente de novo em instantes.');
-  }catch{setMsg('Erro de conexão. Tente de novo em instantes.')}
-  finally{setSending(false)}}
+   if(r.status===401){setAuth('out');return}
+   if(!r.ok||!d.thread)throw new Error(d.message||'Erro ao enviar.');
+   setThreads(ts=>[d.thread,...ts.filter(t=>t.id!==d.thread.id)]);
+   setSelectedId(d.thread.id);
+   setComposing(false);
+   setDraft('');
+  }catch(err){
+   setMsg(err instanceof Error?err.message:'Erro de conexão. Tente de novo.');
+  }finally{setSending(false)}
+ }
 
- async function send(e:React.FormEvent){e.preventDefault();
-  if(!saved)return;
+ async function send(e:React.FormEvent){
+  e.preventDefault();
+  if(!selected)return;
   const parsed=supportReplySchema.safeParse({message:draft});
-  if(!parsed.success)return;
+  if(!parsed.success){setMsg('Escreva uma mensagem.');return}
   setSending(true);setMsg('');
   try{
-   const r=await fetch(`/api/support/${saved.id}`,{method:'POST',
-    headers:{'Content-Type':'application/json','x-support-token':saved.token},
-    body:JSON.stringify(parsed.data)});
+   const r=await fetch(`/api/support/${selected.id}`,{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(parsed.data),
+   });
    const d=await r.json().catch(()=>({}));
-   if(r.ok){setDraft('');setThread(t=>t?{...t,status:'OPEN',replies:[...t.replies,d]}:t)}
-   else setMsg(d.message||'Erro ao enviar. Tente de novo.');
-  }catch{setMsg('Erro de conexão. Tente de novo.')}
-  finally{setSending(false)}}
+   if(r.status===401){setAuth('out');return}
+   if(!r.ok)throw new Error(d.message||'Erro ao enviar.');
+   setThreads(ts=>ts.map(t=>t.id===selected.id
+    ?{...t,status:'OPEN',updatedAt:new Date().toISOString(),replies:[...t.replies,d]}
+    :t));
+   setDraft('');
+  }catch(err){
+   setMsg(err instanceof Error?err.message:'Erro de conexão. Tente de novo.');
+  }finally{setSending(false)}
+ }
 
- function reset(){saveChat(null);setThread(null);setMsg('')}
+ if(!open)return null;
+ const bubbles=selected
+  ?[{id:'first',author:'CUSTOMER',body:selected.message,createdAt:selected.createdAt},...selected.replies]
+  :[];
 
- if(!saved||!thread)
-  return <form onSubmit={start} className="support-start">
-   <p>Quer saber prazo de entrega, como funciona o rush ou se o item serve pro seu personagem? Pergunta aqui mesmo, sem criar conta — a resposta aparece nesta conversa.</p>
-   {msg&&<p className="notice">{msg}</p>}
-   <label>Seu nome *<input required maxLength={100} placeholder="Como podemos te chamar?" value={form.name} onChange={e=>set('name',e.target.value)}/></label>
-   <label>Contato (e-mail ou telefone) *<input required maxLength={120} placeholder="Ex.: voce@email.com ou (95) 99999-9999" value={form.contact} onChange={e=>set('contact',e.target.value)}/></label>
-   <label>Sua dúvida *<textarea required rows={3} maxLength={2000} placeholder="Ex.: Quanto tempo leva pra entregar 100.000 Gold no meu servidor?" value={form.message} onChange={e=>set('message',e.target.value)}/></label>
-   <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{display:'none'}} value={form.website} onChange={e=>set('website',e.target.value)}/>
-   <button className="btn" disabled={sending}>{sending?'Enviando...':'Começar conversa'}</button>
-  </form>;
-
- const bubbles=[{id:'first',author:'VISITOR',body:thread.message,createdAt:thread.createdAt},...thread.replies];
- return <div className="support-thread">
-  <div className="support-messages" ref={listRef} aria-live="polite">
-   {bubbles.map(b=><div key={b.id} className={`support-bubble ${b.author==='ADMIN'?'admin':'visitor'}`}>
-    <small>{b.author==='ADMIN'?'wow-ed':thread.name} · {new Date(b.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small>
-    <p>{b.body}</p>
-   </div>)}
-   {thread.replies.every(r=>r.author!=='ADMIN')&&<p className="support-waiting">⏳ Mensagem recebida! Respondemos aqui mesmo, é só deixar a conversa aberta ou voltar depois neste navegador.</p>}
-  </div>
-  {msg&&<p className="notice">{msg}</p>}
-  <form onSubmit={send} className="support-send">
-   <input required maxLength={2000} placeholder="Escreva sua mensagem..." value={draft} onChange={e=>setDraft(e.target.value)} aria-label="Sua mensagem"/>
-   <button className="btn" disabled={sending}>{sending?'...':'Enviar'}</button>
-  </form>
-  <button type="button" className="chip support-reset" onClick={reset}>Nova conversa</button>
- </div>;
+ return <>
+  <div className="support-drawer-backdrop" onClick={onClose}/>
+  <aside className="support-drawer" role="dialog" aria-modal="true" aria-label="Conversa com a loja">
+   <div className="support-drawer-head">
+    <div>
+     <h2>Conversa com a loja</h2>
+     <p>Salva na sua conta, sem preencher nome e contato.</p>
+    </div>
+    <button type="button" ref={closeRef} className="icon-close"
+     aria-label="Fechar conversa" onClick={onClose}>✕</button>
+   </div>
+   {msg&&<p className="notice" role="status">{msg}</p>}
+   {auth==='loading'&&<p>Carregando…</p>}
+   {auth==='out'&&<div className="support-login">
+    {origin&&<p className="support-origin">Pergunta que não resolveu: <b>{origin.question}</b></p>}
+    <p>Para conversar com a loja, entre ou crie sua conta. Assim a conversa fica salva para você voltar e ler a resposta depois.</p>
+    <button type="button" className="btn" onClick={askLogin}>Entrar ou criar conta</button>
+   </div>}
+   {auth==='in'&&<>
+    {!selected&&!composing&&<div className="support-list">
+     <p>Olá, {userName.split(' ')[0]}. Suas conversas ficam guardadas aqui.</p>
+     {threads.length===0&&<p>Você ainda não tem conversas com a loja.</p>}
+     {threads.map(t=><button type="button" key={t.id} className="support-list-item"
+       onClick={()=>setSelectedId(t.id)}>
+      <span>
+       <b>{t.faqQuestion||'Conversa com a loja'}</b>
+       <small>{t.status==='OPEN'?'Aguardando resposta':'Respondida'} · {new Date(t.updatedAt).toLocaleString('pt-BR')}</small>
+      </span>
+      <span aria-hidden="true">›</span>
+     </button>)}
+     <button type="button" className="btn support-new" onClick={()=>setComposing(true)}>
+      Nova conversa
+     </button>
+    </div>}
+    {composing&&!selected&&<form onSubmit={start} className="support-compose">
+     {origin
+      ?<p className="support-origin">Você veio da pergunta: <b>{origin.question}</b><br/>
+        <small>A loja verá essa origem junto com sua mensagem.</small></p>
+      :<p>Conte o que você precisa. A resposta aparece nesta conversa, salva na sua conta.</p>}
+     <label>Sua dúvida
+      <textarea required rows={5} maxLength={2000} autoFocus
+       placeholder="Ex.: O prazo do rush muda se meu personagem já estiver perto da meta?"
+       value={draft} onChange={e=>setDraft(e.target.value)}/>
+     </label>
+     <div className="row">
+      <button className="btn" disabled={sending}>{sending?'Enviando…':'Enviar para a loja'}</button>
+      {threads.length>0&&<button type="button" className="chip"
+       onClick={()=>{setComposing(false);setDraft('')}}>Ver minhas conversas</button>}
+     </div>
+    </form>}
+    {selected&&<div className="support-thread">
+     <button type="button" className="support-back" onClick={()=>setSelectedId(null)}>
+      ‹ Minhas conversas
+     </button>
+     {selected.faqQuestion&&<p className="support-origin">
+      Origem: <b>{selected.faqQuestion}</b>
+     </p>}
+     <div className="support-messages" ref={listRef} aria-live="polite">
+      {bubbles.map(b=><div key={b.id}
+        className={`support-bubble ${b.author==='ADMIN'?'admin':'visitor'}`}>
+       <small>{b.author==='ADMIN'?'wow-ed':'Você'} · {new Date(b.createdAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</small>
+       <p>{b.body}</p>
+      </div>)}
+      {selected.replies.every(r=>r.author!=='ADMIN')&&
+       <p className="support-waiting">Mensagem recebida. Respondemos aqui mesmo; você pode fechar e voltar depois pela sua conta.</p>}
+     </div>
+     <form onSubmit={send} className="support-send">
+      <input required maxLength={2000} placeholder="Escreva sua mensagem..."
+       value={draft} onChange={e=>setDraft(e.target.value)} aria-label="Sua mensagem"/>
+      <button className="btn" disabled={sending}>{sending?'…':'Enviar'}</button>
+     </form>
+    </div>}
+   </>}
+  </aside>
+ </>;
 }
