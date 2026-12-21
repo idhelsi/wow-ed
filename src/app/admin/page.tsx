@@ -8,7 +8,10 @@ type Faq={id:string;slug:string;question:string;answer:string;sortOrder:number;a
 type FaqForm={question:string;answer:string;sortOrder:string;active:boolean};
 type OrderItem={quantity?:number;productName?:string};
 type Order={id?:string;code?:string;status?:string;subtotalCents?:number;discountCents?:number;pixDiscountPercent?:number;totalCents?:number;customerName?:string;customerEmail?:string;characterName?:string;createdAt?:string;customer?:{name?:string;email?:string}|null;items?:OrderItem[]};
-type Tab='produtos'|'pedidos'|'avaliacoes'|'perguntas'|'duvidas'|'pagamento';
+type Tab='produtos'|'pedidos'|'avaliacoes'|'perguntas'|'duvidas'|'pagamento'|'redes';
+type SocialForm=Record<string,string>;
+const SOCIAL_FIELDS:[string,string][]=[['instagram','Instagram'],['facebook','Facebook'],['x','X'],['youtube','YouTube'],['tiktok','TikTok'],['discord','Discord'],['twitch','Twitch'],['linkedin','LinkedIn']];
+const emptySocial:SocialForm=Object.fromEntries(SOCIAL_FIELDS.map(([k])=>[k,'']));
 const PAGE_SIZE=10;
 const TOKEN_KEY='wow-admin-token';
 const HAS_SUPPORT=true;
@@ -42,6 +45,7 @@ export default function Page(){
  const [products,setProducts]=useState<Product[]>([]);const [orders,setOrders]=useState<Order[]>([]);const [reviews,setReviews]=useState<Review[]>([]);
  const [support,setSupport]=useState<SupportThread[]>([]);const [replyDraft,setReplyDraft]=useState<Record<string,string>>({});
  const [pixDiscount,setPixDiscount]=useState('0');const [pixMsg,setPixMsg]=useState('');const [savingPix,setSavingPix]=useState(false);
+ const [social,setSocial]=useState<SocialForm>(emptySocial);const [socialMsg,setSocialMsg]=useState('');const [savingSocial,setSavingSocial]=useState(false);
  const [faqs,setFaqs]=useState<Faq[]>([]);const [faqForm,setFaqForm]=useState<FaqForm>(emptyFaq);const [editingFaq,setEditingFaq]=useState('');const [faqDrawerOpen,setFaqDrawerOpen]=useState(false);const [faqSearch,setFaqSearch]=useState('');
  const [form,setForm]=useState<Form>(empty);const [editing,setEditing]=useState('');const [drawerOpen,setDrawerOpen]=useState(false);
  const [msg,setMsg]=useState('');const [formMsg,setFormMsg]=useState('');
@@ -68,7 +72,7 @@ export default function Page(){
    if(rv.ok)setReviews(await rv.json());
    if(s&&s.ok)setSupport(await s.json());
    if(fq.ok)setFaqs(await fq.json());
-   if(sc.ok){const cfg=await sc.json().catch(()=>null);if(cfg&&typeof cfg.pixDiscountPercent==='number')setPixDiscount(String(cfg.pixDiscountPercent))}
+   if(sc.ok){const cfg=await sc.json().catch(()=>null);if(cfg&&typeof cfg.pixDiscountPercent==='number')setPixDiscount(String(cfg.pixDiscountPercent));if(cfg&&cfg.socialLinks&&typeof cfg.socialLinks==='object')setSocial({...emptySocial,...cfg.socialLinks})}
   }catch{setActive(false);setMsg('Não consegui validar a chave agora. Tente de novo.')}
   finally{setChecking(false)}
  }
@@ -86,7 +90,7 @@ export default function Page(){
  function openNew(){setEditing('');setForm(empty);setFormMsg('');setDrawerOpen(true)}
  function openEdit(p:Product){setEditing(p.id);setFormMsg('');setForm({name:p.name,slug:p.slug,description:p.description,categorySlug:p.category,categoryName:p.categoryName||p.category,price:String(p.price),oldPrice:p.oldPrice?String(p.oldPrice):'',stock:String(p.stock),imageUrl:p.imageUrl||'',icon:p.icon,badge:p.badge||'',delivery:p.delivery,status:p.status||'ACTIVE',featured:!!p.featured});setDrawerOpen(true)}
  function closeDrawer(){setDrawerOpen(false);setEditing('');setForm(empty);setFormMsg('')}
- function logout(){sessionStorage.removeItem(TOKEN_KEY);setToken('');setActive(false);setProducts([]);setOrders([]);setReviews([]);setSupport([]);setFaqs([]);setPixDiscount('0');setPixMsg('');closeDrawer();closeFaqDrawer();setMsg('Admin desativado nesta aba.')}
+ function logout(){sessionStorage.removeItem(TOKEN_KEY);setToken('');setActive(false);setProducts([]);setOrders([]);setReviews([]);setSupport([]);setFaqs([]);setPixDiscount('0');setPixMsg('');setSocial(emptySocial);setSocialMsg('');closeDrawer();closeFaqDrawer();setMsg('Admin desativado nesta aba.')}
  async function onImage(file?:File){if(!file)return;if(!file.type.startsWith('image/')){setFormMsg('Escolha um arquivo de imagem.');return}
   const bmp=await createImageBitmap(file);const scale=Math.min(1,900/bmp.width);const c=document.createElement('canvas');c.width=Math.round(bmp.width*scale);c.height=Math.round(bmp.height*scale);c.getContext('2d')!.drawImage(bmp,0,0,c.width,c.height);set('imageUrl',c.toDataURL('image/jpeg',0.82));setFormMsg('Imagem pronta. Salve o produto para gravar.')}
  async function submit(e:React.FormEvent){e.preventDefault();
@@ -122,6 +126,21 @@ export default function Page(){
    else setPixMsg(d.message||'Erro ao salvar o desconto Pix. Tente de novo.');
   }catch{setPixMsg('Erro de conexão ao salvar o desconto Pix. Tente de novo.')}
   finally{setSavingPix(false)}}
+ async function saveSocialLinks(e:React.FormEvent){e.preventDefault();
+  const links:SocialForm={};
+  for(const [key,label] of SOCIAL_FIELDS){
+   const value=(social[key]||'').trim();
+   if(value){try{const u=new URL(value);if(u.protocol!=='https:')throw new Error()}catch{setSocialMsg(`A URL do ${label} precisa ser https válida ou ficar vazia.`);return}}
+   links[key]=value;
+  }
+  setSavingSocial(true);
+  try{
+   const r=await fetch('/api/admin/store-config',{method:'PUT',headers:headers(),body:JSON.stringify({socialLinks:links})});
+   const d=await r.json().catch(()=>({}));
+   if(r.ok){setSocial({...emptySocial,...(d.socialLinks||{})});setSocialMsg('✅ Redes sociais salvas. Só as URLs preenchidas aparecem como ícone no rodapé.')}
+   else setSocialMsg(d.message||'Erro ao salvar as redes sociais. Confira as URLs e tente de novo.');
+  }catch{setSocialMsg('Erro de conexão ao salvar as redes sociais. Tente de novo.')}
+  finally{setSavingSocial(false)}}
  async function delFaq(f:Faq){if(!confirm(`Excluir a pergunta “${f.question}”? As conversas que vieram dela continuam salvas.`))return;const r=await fetch(`/api/admin/faq/${f.id}`,{method:'DELETE',headers:headers()});if(r.ok){setFaqs(fs=>fs.filter(x=>x.id!==f.id));setMsg('Pergunta excluída.')}else setMsg('Erro ao excluir a pergunta.')}
 
  const filtered=useMemo(()=>{const q=search.trim().toLowerCase();return products.filter(p=>
@@ -160,6 +179,7 @@ export default function Page(){
     <button type="button" className={`chip${tab==='perguntas'?' active':''}`} aria-pressed={tab==='perguntas'} onClick={()=>setTab('perguntas')}>Perguntas frequentes ({faqs.length})</button>
     {HAS_SUPPORT&&<button type="button" className={`chip${tab==='duvidas'?' active':''}`} aria-pressed={tab==='duvidas'} onClick={()=>setTab('duvidas')}>Conversas ({openSupport} abertas)</button>}
     <button type="button" className={`chip${tab==='pagamento'?' active':''}`} aria-pressed={tab==='pagamento'} onClick={()=>setTab('pagamento')}>💳 Pagamento</button>
+    <button type="button" className={`chip${tab==='redes'?' active':''}`} aria-pressed={tab==='redes'} onClick={()=>setTab('redes')}>🌐 Redes sociais</button>
    </nav>
 
    {tab==='produtos'&&<div>
@@ -254,6 +274,20 @@ export default function Page(){
      <button className="btn" disabled={savingPix}>{savingPix?'Salvando…':'Salvar desconto Pix'}</button>
     </form>
     {pixMsg&&<p className="notice" role="status">{pixMsg}</p>}
+   </div>}
+
+   {tab==='redes'&&<div className="admin-social-config">
+    <h2>🌐 Redes sociais</h2>
+    <p className="admin-pix-help">Cole a URL completa (https) de cada rede da loja. Campo vazio = o ícone não aparece no rodapé. Nenhuma rede vem preenchida de fábrica: só aparece o que você cadastrar aqui.</p>
+    <form onSubmit={saveSocialLinks}>
+     <div className="admin-social-grid">
+      {SOCIAL_FIELDS.map(([key,label])=><label key={key}>{label}
+       <input type="url" inputMode="url" placeholder="https://..." value={social[key]||''} onChange={e=>setSocial(f=>({...f,[key]:e.target.value}))}/>
+      </label>)}
+     </div>
+     <button className="btn" disabled={savingSocial}>{savingSocial?'Salvando…':'Salvar redes sociais'}</button>
+    </form>
+    {socialMsg&&<p className="notice" role="status">{socialMsg}</p>}
    </div>}
   </>}
 
