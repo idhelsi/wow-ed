@@ -281,10 +281,13 @@ model Review {
 }
 
 // Configuração da loja em linha única ("default"): percentual de desconto
-// no Pix editável no admin. 0 = desligado. Vale na hora, sem deploy.
+// no Pix e redes sociais do rodapé, editáveis no admin. 0 = desconto
+// desligado; socialLinks vazio = nenhum ícone no rodapé (sem padrão
+// inventado). Vale na hora, sem deploy.
 model StoreConfig {
   id String @id @default("default")
   pixDiscountPercent Int @default(0)
+  socialLinks Json @default("{}")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

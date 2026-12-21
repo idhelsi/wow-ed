@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {PIX_DISCOUNT_MAX} from './pix-discount';
+import {isValidHttpsUrl} from './social-links';
 // Schemas compartilhados front/back (mesma validação no formulário e na rota).
 export const identifySchema=z.object({email:z.string().trim().email().max(254)});
 export const loginSchema=z.object({email:z.string().trim().email().max(254),password:z.string().min(10).max(128)});
@@ -19,8 +20,20 @@ export const addressSchema=z.object({
 export type AddressInput=z.infer<typeof addressSchema>;
 export const productSchema=z.object({name:z.string().trim().min(2).max(160),slug:z.string().trim().regex(/^[a-z0-9-]+$/).max(160),description:z.string().trim().min(3).max(2000),categorySlug:z.string().trim().regex(/^[a-z0-9-]+$/),categoryName:z.string().trim().min(2).max(80).optional(),price:z.number().positive().max(100000),oldPrice:z.number().positive().max(100000).nullable().optional(),stock:z.number().int().min(0).max(100000),imageUrl:z.string().max(700000).refine(v=>/^https?:\/\//.test(v)||/^data:image\/(jpeg|png|webp);base64,/.test(v),'Imagem inválida').nullable().optional(),icon:z.string().max(8).optional(),badge:z.string().max(40).nullable().optional(),delivery:z.string().max(80).optional(),status:z.enum(['ACTIVE','DRAFT','ARCHIVED']).default('ACTIVE'),featured:z.boolean().default(false)});
 export const featuredPatchSchema=z.object({featured:z.boolean()});
-// Configuração da loja no admin: desconto Pix inteiro de 0 a 50 (0 desliga).
-export const storeConfigSchema=z.object({pixDiscountPercent:z.number().int().min(0).max(PIX_DISCOUNT_MAX)});
+// Configuração da loja no admin: desconto Pix inteiro de 0 a 50 (0 desliga)
+// e/ou redes sociais do rodapé. Cada rede aceita vazio (sem ícone) ou URL
+// https válida; qualquer outro valor é recusado antes de salvar.
+const socialUrlSchema=z.string().trim().max(500).refine(v=>v===''||isValidHttpsUrl(v),'Informe uma URL https válida ou deixe vazio');
+export const socialLinksSchema=z.object({
+ instagram:socialUrlSchema.optional(),facebook:socialUrlSchema.optional(),
+ x:socialUrlSchema.optional(),youtube:socialUrlSchema.optional(),
+ tiktok:socialUrlSchema.optional(),discord:socialUrlSchema.optional(),
+ twitch:socialUrlSchema.optional(),linkedin:socialUrlSchema.optional()});
+export type SocialLinksInput=z.infer<typeof socialLinksSchema>;
+export const storeConfigSchema=z.object({
+ pixDiscountPercent:z.number().int().min(0).max(PIX_DISCOUNT_MAX).optional(),
+ socialLinks:socialLinksSchema.optional()})
+ .refine(v=>v.pixDiscountPercent!==undefined||v.socialLinks!==undefined,'Informe o desconto Pix ou as redes sociais');
 export type StoreConfigInput=z.infer<typeof storeConfigSchema>;
 // paymentMethod é a escolha Pix/cartão dentro do provedor. Inter é só Pix:
 // cartão com Inter é recusado aqui, antes de qualquer pedido ser criado.
