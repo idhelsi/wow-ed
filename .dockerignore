@@ -1,0 +1,21 @@
+# Contexto do build Docker: fora da imagem tudo que é local, gerado ou segredo.
+node_modules
+.next
+.open-next
+.wrangler
+.vercel
+.git
+.gitignore
+# Segredos nunca entram na imagem (variáveis vêm do Coolify/compose).
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.crt
+# Docs e testes não são necessários em runtime.
+*.md
+tests
+Dockerfile
+docker-compose.oracle.yml
