@@ -3,6 +3,8 @@ import {useEffect,useRef,useState} from 'react';
 import Link from 'next/link';
 import {useCartStore} from '@/lib/store';
 import {identifySchema,loginSchema,registerSchema} from '@/lib/validation';
+import {useLocale} from './locale-provider';
+import {fillTemplate} from '@/lib/i18n';
 type Step='email'|'login'|'register';
 // Dialog em etapas (padrão B7Store): e-mail -> login ou cadastro.
 // Montado sempre no header (fechado), abre sem flash de página nova.
@@ -11,6 +13,7 @@ export function AuthDialog(){
  const [step,setStep]=useState<Step>('email');
  const [email,setEmail]=useState('');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
  const clear=useCartStore(s=>s.clear);
+ const {t}=useLocale();
  const [user,setUser]=useState<{name:string;avatarUrl?:string|null}|null>(null);
  const [panelOpen,setPanelOpen]=useState(false);
  const panelRef=useRef<HTMLSpanElement>(null);
@@ -71,37 +74,37 @@ export function AuthDialog(){
  }
  return <>
   {user?<span className="user-menu-wrap" ref={panelRef}>
-   <button type="button" className="user-avatar-btn" aria-label={`Abrir menu da conta de ${user.name}`}
+   <button type="button" className="user-avatar-btn" aria-label={fillTemplate(t.openAccountMenu,{name:user.name})}
     aria-expanded={panelOpen} aria-haspopup="dialog" onClick={()=>setPanelOpen(v=>!v)}>
     {user.avatarUrl?<img src={user.avatarUrl} alt="" className="avatar"/>:<span className="avatar avatar-initial">{user.name.charAt(0).toUpperCase()}</span>}
    </button>
-   {panelOpen&&<section className="user-panel" role="dialog" aria-label="Menu da minha conta">
+   {panelOpen&&<section className="user-panel" role="dialog" aria-label={t.accountMenu}>
     <div className="user-panel-head">
      {user.avatarUrl?<img src={user.avatarUrl} alt="" className="avatar avatar-large"/>:<span className="avatar avatar-large avatar-initial">{user.name.charAt(0).toUpperCase()}</span>}
-     <div><strong>Olá, {user.name.split(' ')[0]}!</strong><span>Minha conta</span></div>
-     <button type="button" className="icon-close" aria-label="Fechar menu da conta" onClick={()=>setPanelOpen(false)}>✕</button>
+     <div><strong>{fillTemplate(t.greeting,{name:user.name.split(' ')[0]})}</strong><span>{t.myAccount}</span></div>
+     <button type="button" className="icon-close" aria-label={t.closeAccountMenu} onClick={()=>setPanelOpen(false)}>✕</button>
     </div>
-    <nav className="user-panel-nav" aria-label="Minha conta">
-     <Link href="/pedidos" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">▤</span> Meus pedidos</Link>
-     <Link href="/perfil" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">◉</span> Meu perfil</Link>
-     <Link href="/carrinho" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">🛒</span> Meu carrinho</Link>
-     <Link href="/duvidas" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">? </span> Perguntas frequentes</Link>
+    <nav className="user-panel-nav" aria-label={t.myAccount}>
+     <Link href="/pedidos" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">▤</span> {t.myOrders}</Link>
+     <Link href="/perfil" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">◉</span> {t.myProfile}</Link>
+     <Link href="/carrinho" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">🛒</span> {t.myCart}</Link>
+     <Link href="/duvidas" onClick={()=>setPanelOpen(false)}><span aria-hidden="true">? </span> {t.faq}</Link>
     </nav>
-    <button type="button" className="user-panel-logout" onClick={logout}>Sair</button>
+    <button type="button" className="user-panel-logout" onClick={logout}>{t.logout}</button>
    </section>}
-  </span>:<button className="chip" onClick={open}>Entrar</button>}
+  </span>:<button className="chip" onClick={open}>{t.login}</button>}
   <dialog ref={ref} className="auth-dialog">
    <form onSubmit={submit}>
-    <h2>{step==='email'?'Entrar ou criar conta':step==='login'?'Bem-vindo de volta':'Criar conta'}</h2>
+    <h2>{step==='email'?t.loginOrCreate:step==='login'?t.welcomeBack:t.createAccount}</h2>
     {step==='email'&&<label>E-mail<input name="email" type="email" required autoFocus/></label>}
     {step!=='email'&&<p className="notice">{email}</p>}
-    {step==='register'&&<label>Nome<input name="name" required autoFocus/></label>}
-    {step!=='email'&&<label>Senha<input name="password" type="password" required minLength={10} autoFocus={step==='login'}/></label>}
+    {step==='register'&&<label>{t.name}<input name="name" required autoFocus/></label>}
+    {step!=='email'&&<label>{t.password}<input name="password" type="password" required minLength={10} autoFocus={step==='login'}/></label>}
     {msg&&<p className="notice">{msg}</p>}
     <div className="row">
-     <button className="btn" disabled={busy}>{busy?'Aguarde...':step==='email'?'Continuar':step==='login'?'Entrar':'Cadastrar'}</button>
-     {step!=='email'&&<button type="button" className="chip" onClick={()=>setStep('email')}>Trocar e-mail</button>}
-     <button type="button" className="chip" onClick={()=>ref.current?.close()}>Fechar</button>
+     <button className="btn" disabled={busy}>{busy?t.wait:step==='email'?t.continue:step==='login'?t.login:t.register}</button>
+     {step!=='email'&&<button type="button" className="chip" onClick={()=>setStep('email')}>{t.switchEmail}</button>}
+     <button type="button" className="chip" onClick={()=>ref.current?.close()}>{t.close}</button>
     </div>
    </form>
   </dialog>
