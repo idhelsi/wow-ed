@@ -94,7 +94,7 @@ export function Footer({socialLinks}: {socialLinks?: SocialLinks}) {
           ) : (
             <p className="site-footer-note">{t.noSocialYet}</p>
           )}
-          <p className="site-footer-note">{t.paymentSoon}<br/>{t.neverAskPassword}</p>
+          
         </div>
 
         <nav className="site-footer-col" aria-label={t.institutional}>
@@ -118,14 +118,15 @@ export function Footer({socialLinks}: {socialLinks?: SocialLinks}) {
           </ul>
         </nav>
 
-        <div className="site-footer-col site-footer-prefs" ref={prefsRef}>
-          <h2>{t.preferences}</h2>
+      </div>
+
+        <div className="site-footer-prefs" ref={prefsRef}>
 
           <div className="footer-select-wrap">
             <button type="button" className="footer-select-btn" aria-haspopup="listbox"
               aria-expanded={openPanel === 'language'} aria-label={t.language}
               onClick={() => setOpenPanel(p => p === 'language' ? null : 'language')}>
-              <span>{currentLocale.label}</span><Chevron open={openPanel === 'language'}/>
+              <span aria-hidden="true">🌐</span><span>{currentLocale.label}</span><Chevron open={openPanel === 'language'}/>
             </button>
             {openPanel === 'language' && (
               <div className="footer-select-panel" role="listbox" aria-label={t.language}>
@@ -169,11 +170,10 @@ export function Footer({socialLinks}: {socialLinks?: SocialLinks}) {
             <p className="site-footer-note footer-region-notice" role="note">{t.regionNotice}</p>
           )}
         </div>
-      </div>
-
+      <p className="site-footer-note site-footer-payment-note">{t.paymentSoon} {t.neverAskPassword}</p>
       <div className="site-footer-bottom">
         <Link className="logo site-footer-logo" href="/" aria-label={t.homeAria}>WOW<span>-ED</span></Link>
-        <p>© {year} wow-ed. {t.rightsReserved}</p>
+        <p>© {year} wow-ed</p><p className="site-footer-legal">{t.rightsReserved}</p>
       </div>
     </footer>
   </>;

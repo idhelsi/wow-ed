@@ -490,3 +490,26 @@ body.shop-menu-open main,body.shop-menu-open footer{transform:translateX(var(--s
 .admin-social-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px;margin-bottom:8px}
 @media(max-width:900px){.site-footer-main{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.site-footer-main{grid-template-columns:1fr;gap:26px}.footer-region-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.footer-region-panel{left:auto;right:0}}
+
+/* Footer Nuuvem layout (cores wow-ed) */
+.site-footer{background:#071a4d;border-top:1px solid rgba(147,197,253,.35);color:#fff;padding:0}
+.site-footer-main{max-width:1540px;margin:0 auto;padding:82px 42px 0;display:grid;grid-template-columns:minmax(320px,1fr) 300px 300px;gap:60px}
+.site-footer-col h2{margin:0 0 30px;font-size:21px;line-height:1.2;letter-spacing:0;text-transform:none;color:#fff;font-weight:800}
+.site-footer-col ul{gap:28px}
+.site-footer-col ul a{color:#8ea6cf;font-size:17px;opacity:1}
+.site-footer-col ul a:hover,.site-footer-col ul a:focus-visible{color:#fff;text-decoration:none}
+.site-footer-social{gap:24px!important}
+.site-footer-social a{width:24px;height:24px;border:0;border-radius:0;background:transparent;color:#fff}
+.site-footer-social a:hover,.site-footer-social a:focus-visible{background:transparent;color:#e7c66a;transform:none}
+.site-footer-note{color:#8ea6cf}
+.site-footer-prefs{max-width:1540px;margin:104px auto 0;padding:0 42px;display:flex;flex-direction:row;align-items:center;gap:42px}
+.footer-select-btn{background:transparent;color:#fff;padding:6px 0;border-radius:0;box-shadow:none;font-size:17px;font-weight:700;gap:9px}
+.footer-select-btn:hover,.footer-select-btn:focus-visible{background:transparent;color:#e7c66a;outline:none}
+.footer-select-chevron{color:#fff}
+.site-footer-payment-note{max-width:1540px;margin:22px auto 0;padding:0 42px;font-size:13px}
+.site-footer-bottom{max-width:1540px;margin:74px auto 0;padding:42px;border-top:1px solid rgba(147,197,253,.28);display:flex;align-items:center;gap:18px}
+.site-footer-logo{font-size:25px}
+.site-footer-bottom p{color:#dbe7ff;font-size:14px}
+.site-footer-legal{margin-left:auto!important;text-align:right;color:#8ea6cf!important;font-size:12px!important}
+@media(max-width:900px){.site-footer-main{grid-template-columns:1fr 1fr;padding:56px 24px 0;gap:44px}.site-footer-col:first-child{grid-column:1/-1}.site-footer-prefs,.site-footer-payment-note{padding-left:24px;padding-right:24px;margin-top:64px}.site-footer-bottom{padding:32px 24px;margin-top:52px}}
+@media(max-width:560px){.site-footer-main{grid-template-columns:1fr}.site-footer-prefs{flex-wrap:wrap;gap:22px}.site-footer-bottom{align-items:flex-start;flex-direction:column}.site-footer-legal{margin-left:0!important;text-align:left}}
