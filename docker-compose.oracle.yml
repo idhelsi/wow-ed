@@ -1,0 +1,71 @@
+# wow-ed — exemplo de Docker Compose para a VM Oracle (alternativa manual
+# ou para rodar migrations). No Coolify, o caminho recomendado é o Build
+# Pack "Dockerfile" (ele cuida de proxy/HTTPS); este arquivo serve para:
+#   1) subir a loja manualmente na VM, atrás do proxy do Coolify ou teste;
+#   2) rodar migrations de forma separada e controlada (perfil `migrate`).
+#
+# Antes: cp .env.oracle.example .env.oracle  (preencher localmente, nunca
+# commitar) e exportar NEXT_PUBLIC_APP_URL para o build, ex.:
+#   NEXT_PUBLIC_APP_URL=https://loja.exemplo.com docker compose -f docker-compose.oracle.yml up -d --build
+#
+# Migrations (separado, só quando houver migration nova e após backup):
+#   docker compose -f docker-compose.oracle.yml --profile migrate run --rm migrate
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+    image: wow-ed:oracle
+    container_name: wow-ed
+    restart: unless-stopped
+    env_file:
+      - .env.oracle
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    # Só localhost: quem expõe para a internet é o proxy do Coolify (80/443).
+    # Não abra a 3000 na Oracle. Para teste rápido sem proxy, troque para
+    # "3000:3000" temporariamente e volte depois.
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/checkout/availability').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Certificado/chave do Inter Pix (se um dia ligar): monte somente
+    # leitura e aponte INTER_CERT_PATH/INTER_KEY_PATH para /run/secrets/...
+    # volumes:
+    #   - /opt/wow-ed/secrets:/run/secrets:ro
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    image: wow-ed:migrator
+    profiles: ["migrate"]
+    env_file:
+      - .env.oracle
+    # Equivalente a `npm run db:migrate`. Roda uma vez e sai; nunca no boot.
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
