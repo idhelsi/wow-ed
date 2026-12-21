@@ -56,9 +56,11 @@ export function Header(){
  },[cartOpen]);
 
  return <header className={`header shop-header${scrolled?' is-scrolled':''}${menuOpen?' sidebar-open':''}`}>
-  <button type="button" className="menu-btn shop-menu-btn" aria-label="Abrir menu"
-   aria-expanded={menuOpen} aria-haspopup="dialog" onClick={()=>{setCartOpen(false);setMenuOpen(true)}}>☰</button>
-  <Link className="logo shop-logo" href="/" aria-label="WOW-ED — início">WOW<span>-ED</span></Link>
+  <div className={`shop-brandbar${menuOpen?' open':''}`}>
+   <button type="button" className="menu-btn shop-menu-btn" aria-label={menuOpen?'Fechar menu':'Abrir menu'}
+    aria-expanded={menuOpen} aria-haspopup="dialog" onClick={()=>{setCartOpen(false);setMenuOpen(v=>!v)}}>☰</button>
+   <Link className="logo shop-logo" href="/" aria-label="WOW-ED — início" onClick={closeAll}>WOW<span>-ED</span></Link>
+  </div>
   <form className="shop-search" method="get" action="/" role="search">
    <input type="hidden" name="cat" value={cat}/>
    <span className="shop-search-select-wrap" ref={catRef}>
@@ -130,8 +132,6 @@ export function Header(){
   {menuOpen&&<div className="drawer-backdrop shop-drawer-backdrop" onClick={()=>setMenuOpen(false)}>
    <aside className="drawer shop-drawer" role="dialog" aria-modal="true" aria-label="Menu da loja"
     onClick={e=>e.stopPropagation()}>
-    <div className="shop-drawer-head"><button type="button" className="shop-drawer-menu-btn" aria-label="Fechar menu" aria-expanded="true" autoFocus onClick={()=>setMenuOpen(false)}>☰</button><span className="logo shop-logo">WOW<span>-ED</span></span>
-    </div>
     <nav className="drawer-nav shop-drawer-nav" aria-label="Navegação principal">
      <Link href="/" onClick={closeAll}><span aria-hidden="true">⌂</span> Início</Link>
      <Link href="/#catalogo" onClick={closeAll}><span aria-hidden="true">▦</span> Catálogo</Link>
