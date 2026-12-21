@@ -3,14 +3,22 @@ import {hasDatabase} from '@/lib/db';
 import {isAdmin, unauthorized} from '@/lib/auth';
 import {dbMissing, invalid, checkOrigin} from '@/lib/api';
 import {storeConfigSchema} from '@/lib/validation';
-import {getPixDiscountPercent, savePixDiscountPercent} from '@/lib/services/store-config';
+import {
+  getPixDiscountPercent, savePixDiscountPercent,
+  getSocialLinks, saveSocialLinks,
+} from '@/lib/services/store-config';
 
-// Desconto Pix da loja: admin lê e salva o percentual (0-50, 0 desliga).
+// Configuração da loja: admin lê e salva desconto Pix (0-50, 0 desliga)
+// e redes sociais do rodapé (só URLs https; vazio = sem ícone).
 // Escrita somente com ADMIN_TOKEN, mesmo padrão das outras rotas admin.
 export async function GET(req: Request) {
   if (!isAdmin(req)) return unauthorized();
   if (!hasDatabase()) return dbMissing();
-  return NextResponse.json({pixDiscountPercent: await getPixDiscountPercent()});
+  const [pixDiscountPercent, socialLinks] = await Promise.all([
+    getPixDiscountPercent(),
+    getSocialLinks(),
+  ]);
+  return NextResponse.json({pixDiscountPercent, socialLinks});
 }
 
 export async function PUT(req: Request) {
@@ -18,7 +26,13 @@ export async function PUT(req: Request) {
   const o = checkOrigin(req); if (o) return o;
   if (!hasDatabase()) return dbMissing();
   const p = storeConfigSchema.safeParse(await req.json().catch(() => null));
-  if (!p.success) return invalid('Informe um desconto Pix inteiro de 0 a 50.');
-  const pixDiscountPercent = await savePixDiscountPercent(p.data.pixDiscountPercent);
-  return NextResponse.json({pixDiscountPercent});
+  if (!p.success) return invalid('Informe um desconto Pix inteiro de 0 a 50 e/ou URLs https válidas das redes sociais.');
+  const result: {pixDiscountPercent?: number; socialLinks?: Awaited<ReturnType<typeof saveSocialLinks>>} = {};
+  if (p.data.pixDiscountPercent !== undefined) {
+    result.pixDiscountPercent = await savePixDiscountPercent(p.data.pixDiscountPercent);
+  }
+  if (p.data.socialLinks !== undefined) {
+    result.socialLinks = await saveSocialLinks(p.data.socialLinks);
+  }
+  return NextResponse.json(result);
 }
